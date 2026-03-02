@@ -18,6 +18,11 @@ interface DossierCardProps {
 }
 
 const THUMBNAIL_SIZE = 56;
+const SPRITE_SIZE = 32;
+const SHEET_COLS = 5;
+const SHEET_ROWS = 4;
+const SHEET_W = SPRITE_SIZE * SHEET_COLS;
+const SHEET_H = SPRITE_SIZE * SHEET_ROWS;
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
 export default function DossierCard({ targetIndex }: DossierCardProps) {
@@ -37,7 +42,16 @@ export default function DossierCard({ targetIndex }: DossierCardProps) {
         activeOpacity={0.8}
         testID="dossier-thumbnail"
       >
-        <Image source={imageSource as any} style={styles.thumbnailImage} resizeMode="cover" />
+        <View style={styles.spriteClipThumb}>
+          <Image
+            source={imageSource as any}
+            style={{
+              width: THUMBNAIL_SIZE * SHEET_COLS,
+              height: THUMBNAIL_SIZE * SHEET_ROWS,
+            }}
+            resizeMode="stretch"
+          />
+        </View>
         <View style={styles.thumbnailBorder} />
         <View style={styles.thumbnailPulse} />
       </TouchableOpacity>
@@ -59,7 +73,16 @@ export default function DossierCard({ targetIndex }: DossierCardProps) {
 
             <View style={styles.cardBody}>
               <View style={styles.portraitContainer}>
-                <Image source={imageSource as any} style={styles.portrait} resizeMode="contain" />
+                <View style={styles.spriteClipPortrait}>
+                  <Image
+                    source={imageSource as any}
+                    style={{
+                      width: 140 * SHEET_COLS,
+                      height: 140 * SHEET_ROWS,
+                    }}
+                    resizeMode="stretch"
+                  />
+                </View>
                 <View style={styles.portraitFrame} />
               </View>
 
@@ -94,9 +117,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
-  thumbnailImage: {
-    width: '100%',
-    height: '100%',
+  spriteClipThumb: {
+    width: THUMBNAIL_SIZE,
+    height: THUMBNAIL_SIZE,
+    overflow: 'hidden',
+  },
+  spriteClipPortrait: {
+    width: 140,
+    height: 140,
+    overflow: 'hidden',
   },
   thumbnailBorder: {
     ...StyleSheet.absoluteFillObject,
@@ -153,10 +182,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 16,
     position: 'relative',
-  },
-  portrait: {
-    width: '100%',
-    height: '100%',
   },
   portraitFrame: {
     ...StyleSheet.absoluteFillObject,
