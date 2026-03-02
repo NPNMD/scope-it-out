@@ -5,10 +5,6 @@ import {
   useImage,
   Group,
   Rect,
-  Image,
-  FilterMode,
-  MipmapMode,
-  ColorMatrix,
 } from '@shopify/react-native-skia';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGameLoop } from '@/engine/gameLoop';
@@ -26,6 +22,8 @@ import { GameColors } from '@/constants/colors';
 import { EnvironmentRenderer } from './EnvironmentRenderer';
 import { NpcLayer } from './NpcLayer';
 
+const RENDER_THROTTLE_MS = 50;
+
 interface GameCanvasProps {
   isPaused?: boolean;
 }
@@ -37,7 +35,7 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
   const availableHeight = deviceHeight - topInset - bottomInset;
-  const { scale, offsetX } = getCanvasScale(deviceWidth, availableHeight);
+  const { scale, offsetX, offsetY } = getCanvasScale(deviceWidth, availableHeight);
 
   const canvasWidth = INTERNAL_WIDTH * scale;
   const canvasHeight = INTERNAL_HEIGHT * scale;
@@ -101,23 +99,30 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
     spawnCrowd(layout.crowdDensity, CROWD_COUNT, layout.worldWidth, layout.worldHeight)
   );
   const [, setRenderTick] = useState(0);
+  const lastRenderTime = useRef(0);
 
   const update = useCallback((dt: number) => {
     for (const npc of npcsRef.current) {
       updateNPC(npc, dt);
     }
-    setRenderTick(t => t + 1);
+    const now = performance.now();
+    if (now - lastRenderTime.current >= RENDER_THROTTLE_MS) {
+      lastRenderTime.current = now;
+      setRenderTick(t => t + 1);
+    }
   }, []);
 
   useGameLoop(update, !isPaused);
 
   const allImagesLoaded = sidewalkImg !== null && crowdImages.some(img => img !== null);
 
-  const sortedNpcs = [...npcsRef.current].sort((a, b) => a.zIndex - b.zIndex);
+  const sortedNpcs = useMemo(() => {
+    return [...npcsRef.current].sort((a, b) => a.zIndex - b.zIndex);
+  });
 
   return (
     <View style={[styles.container, { backgroundColor: GameColors.background }]}>
-      <View style={{ height: topInset }} />
+      <View style={{ height: topInset + offsetY }} />
       <Canvas
         style={{
           width: canvasWidth,

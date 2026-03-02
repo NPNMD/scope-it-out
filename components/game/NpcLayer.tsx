@@ -73,13 +73,15 @@ function NpcSprite({
 }
 
 export function NpcLayer({ npcs, crowdImages, targetImages }: NpcLayerProps) {
+  const crowdKey = crowdImages.map(img => img ? 1 : 0).join('');
   const spriteSheets = useMemo(() => {
     return crowdImages.map(img => img ? parseSpriteSheet(img) : null);
-  }, [crowdImages]);
+  }, [crowdKey]);
 
+  const targetKey = targetImages.map(img => img ? 1 : 0).join('');
   const targetSheets = useMemo(() => {
     return targetImages.map(img => img ? parseSpriteSheet(img) : null);
-  }, [targetImages]);
+  }, [targetKey]);
 
   const npcElements: React.ReactElement[] = [];
 
