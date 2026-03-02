@@ -40,6 +40,8 @@ function NpcSprite({
   npc: NPC;
   sheet: SpriteSheet;
 }) {
+  if (npc.opacity <= 0) return null;
+
   const anim = sheet.animations[npc.direction];
   const frame = getAnimationFrame(anim, npc.animTime);
 
@@ -57,7 +59,7 @@ function NpcSprite({
   const imgH = sheet.image.height() * scaleY;
 
   return (
-    <Group clip={clipRect}>
+    <Group clip={clipRect} opacity={npc.opacity}>
       <Image
         image={sheet.image}
         x={imgX}

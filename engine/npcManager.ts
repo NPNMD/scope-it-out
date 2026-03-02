@@ -28,7 +28,11 @@ export interface NPC {
   waypoints: Vec2[];
   currentWaypointIndex: number;
   boundingBox: { x: number; y: number; width: number; height: number };
+  deathTimer: number;
+  opacity: number;
 }
+
+export const DEATH_FADE_DURATION = 0.8;
 
 const NPC_BASE_SPEED = 30;
 const NPC_SPEED_VARIANCE = 15;
@@ -67,6 +71,8 @@ export function createNPC(
     waypoints,
     currentWaypointIndex: 0,
     boundingBox: { x: x - 48, y: y - 96, width: 96, height: 96 },
+    deathTimer: 0,
+    opacity: 1,
   };
 }
 
@@ -131,7 +137,14 @@ function nearestEdgePoint(x: number, y: number, worldWidth: number, worldHeight:
 }
 
 export function updateNPC(npc: NPC, dt: number): void {
-  if (!npc.isAlive || npc.state === 'dead') return;
+  if (npc.state === 'dead') {
+    if (npc.opacity > 0) {
+      npc.deathTimer += dt;
+      npc.opacity = Math.max(0, 1 - npc.deathTimer / DEATH_FADE_DURATION);
+    }
+    return;
+  }
+  if (!npc.isAlive) return;
 
   if (npc.state === 'fleeing') {
     if (npc.fleeTarget) {
