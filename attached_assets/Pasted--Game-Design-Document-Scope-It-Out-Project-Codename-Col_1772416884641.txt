@@ -1,0 +1,1334 @@
+# Game Design Document: Scope It Out
+### *Project Codename: Colorblind Hitman*
+
+**Version:** 0.6 — Producer Review: Canvas Layering, Hit Detection, Void Tell, Endless Scaling & Gamepad UX
+**Engine:** Godot 4
+**Genre:** Tactical Puzzle / Hidden Object Sniper / Roguelite
+**Target Audience:** Fans of tactical games, pixel art, and intense "Where's Waldo"-style hunting.
+**Art Pipeline:** RetroDiffusion API (img2img + animation styles)
+**Platform Targets:** PC (primary), Mobile (iOS/Android), Tablet — identical gameplay across all platforms. Input method adapts; mechanics do not.
+
+---
+
+## Table of Contents
+
+1. [Concept & Elevator Pitch](#1-concept--elevator-pitch)
+2. [Game Modes & Core Loop](#2-game-modes--core-loop)
+3. [Game Mechanics](#3-game-mechanics)
+4. [Failure States & Penalty System](#4-failure-states--penalty-system)
+5. [Difficulty Scaling](#5-difficulty-scaling)
+6. [Audio Design](#6-audio-design)
+7. [Input & Platform Strategy](#7-input--platform-strategy)
+8. [Art Pipeline — RetroDiffusion API](#8-art-pipeline--retrodiffusion-api)
+9. [Asset Resolution Standard](#9-asset-resolution-standard)
+10. [Progression — Run Structure & Meta](#10-progression--run-structure--meta)
+11. [Technical Architecture (Godot 4)](#11-technical-architecture-godot-4)
+12. [Open Questions / TBD](#12-open-questions--tbd)
+13. [Environmental Hazards](#13-environmental-hazards)
+14. [Retirement Tiers & Endings](#14-retirement-tiers--endings)
+15. [Target Roster & Crowd Population Design](#15-target-roster--crowd-population-design)
+16. [Business Model & Monetization](#16-business-model--monetization)
+17. [Black Market Shop Tooltips](#17-black-market-shop-tooltips)
+
+---
+
+## 1. Concept & Elevator Pitch
+
+You are an assassin who sees the world in black and white. At the start of every contract, you are handed a full-color dossier of your target. Looking down your sniper scope at a chaotic, grayscale city block, you cannot rely on color to find them. You must scan the crowd, matching pixel shapes, haircuts, and clothing silhouettes. When you finally pull the trigger, a successful hit shatters the grayscale illusion, exploding the target into a satisfying, permanent splatter of vibrant color.
+
+**Core Hook:** The player's challenge is not aim — it is *identification*. Color is the red herring. Shape is the truth.
+
+---
+
+## 2. Game Modes & Core Loop
+
+The game offers two modes. Both share the same core sniper mechanic (Sections 3–6). They differ in structure, stakes, and progression.
+
+---
+
+### Mode A: Roguelite Run (Primary / Default)
+
+A single run is a **10-Day Campaign**. Each "Day" is one contract. The difficulty ramps predictably across Days 1–10. After Day 10, the player faces a pivotal choice. If the run ends early (Heat 100% or target escape), the campaign is over and the player converts earnings to Blood Money.
+
+```
+DAY 1
+  ↓
+CONTRACT BOARD → BRIEFING → HUNT → IDENTIFY → SHOT → AFTERMATH → BLACK MARKET
+       ↑______________________________________________|  (Days 1–9)
+                                                              ↓ (after Day 10)
+                                              ┌──────────────────────────────┐
+                                              │       DAY 10 CHOICE          │
+                                              │  RETIRE  ──or──  BURN IDENTITY│
+                                              └──────┬───────────────┬────────┘
+                                                     ↓               ↓
+                                              RETIREMENT         ENDLESS MODE
+                                              CINEMATIC          (Day 11+, no cap)
+                                                     ↓               ↓
+                                              HIDEOUT (meta)   HIDEOUT on death
+```
+
+**The Campaign (Days 1–10):**
+- Exactly 10 contracts. Difficulty ramps predictably. See Section 5 for the Day-by-Day scaling table.
+- The goal is to build the largest possible **total payout** by Day 10 using Base Cash × Multiplier math.
+- **Economy strategy:** Buy `+Base Cash` upgrades early (Days 1–4) to build a war chest. Pivot to `×Multiplier` upgrades later (Days 5–10) to compound that base into massive payouts.
+
+**The Day 10 Choice:**
+After completing Day 10, the player is shown their total earnings and presented with two options:
+
+| Choice | Description | Outcome |
+|---|---|---|
+| **Retire** | Lock in your earnings. Trigger the Retirement Tier cinematic based on total cash. | Run ends. 100% Blood Money conversion. |
+| **Burn Your Identity** | Destroy your current identity and enter Endless Mode. | Day 11+ begins. No cap on difficulty or payout. |
+
+**Endless Mode (Day 11+):**
+- The procedural generator scales with no ceiling.
+- Heat penalties **double** (civilian kill = +50% Heat instead of +25%).
+- Timers plummet (Contract C time limits drop to 30s, then 15s).
+- Decoy counts flood the screen.
+- This is the **only** way to reach the Trillion-Dollar payouts required for Tier 5 and Tier 6 endings.
+- The run ends when Heat hits 100% or the player manually retires. On death, 50% Blood Money conversion.
+
+**The Contract Board:**
+1. Before each Day, the player is presented with **3 generated contracts** to choose from.
+   - Each contract has a visible risk/reward profile:
+
+   | Slot | Risk | Example Conditions | Payout |
+   |---|---|---|---|
+   | Contract A | Safe | Daylight, standard crowd, no time limit | Low Base Cash |
+   | Contract B | Risky | Rain + umbrellas, fast-moving target, medium crowd | Medium Base Cash |
+   | Contract C | Deadly | Nightclub, 60-second timer, max crowd density | High Base Cash |
+
+   - Contract parameters that vary: base payout, crowd density, time limit, weather/hazard, venue type.
+   - Conditional Spike upgrades (see Section 10.2) may make a normally "bad" contract extremely valuable.
+
+2. **The Briefing**
+   - Player receives a **Target Dossier**: a 32x32 pixel art portrait of the mark in full, vibrant color.
+   - Dossier lists 2–4 visual descriptors (e.g., "Neon pink jacket, gold chains, shaved head").
+   - A brief contract flavor text sets tone (no mechanical weight).
+
+3. **The Hunt**
+   - Level loads. The entire world is rendered in **grayscale via a shader**.
+   - Player views the world through a restricted sniper scope overlay (vignette + zoom).
+   - Hundreds of NPCs move through the scene. The target is among them.
+
+4. **The Identify**
+   - Player pans the scope, reading silhouettes and shapes to find the match.
+   - No color cues exist in the game world — only the dossier portrait (shown in the HUD corner).
+
+5. **The Shot**
+   - Player holds breath to steady the crosshair sway and fires.
+
+6. **The Aftermath**
+   - **Correct target hit:** Grayscale shader strips from the target. Colorful pixel-blood explosion fires. Color stains the environment permanently. Payout = `Base Cash × Total Multiplier`.
+   - **Civilian hit:** Heat Level rises. Target is alerted and flees. See Section 4.
+   - **Miss:** Crowd scatters briefly. Target does not flee on a clean miss.
+
+7. **The Black Market**
+   - Between contracts, player spends **run cash** on upgrades from the Black Market. See Section 10.2.
+   - Run cash is volatile — it is lost if the run ends before retirement.
+
+8. **Run End (Early)**
+   - If Heat reaches 100% or the target escapes with Heat already high, the run ends immediately.
+   - 50% of total run cash converts to **Blood Money** (permanent currency).
+   - Player visits the **Hideout** to spend Blood Money on permanent unlocks. See Section 10.3.
+
+---
+
+### Mode B: Standard Mode (Casual / Optional)
+
+A linear sequence of contracts with no permadeath and no Contract Board. Designed for players who want to experience the sniper mechanic without run management pressure.
+
+```
+BRIEFING → HUNT → IDENTIFY → SHOT → AFTERMATH → UPGRADE SHOP → next contract
+```
+
+- Contracts are presented in a fixed sequence (10 contracts for v1.0).
+- No Contract Board — contracts are pre-assigned.
+- Upgrades from the shop persist across sessions (not lost on failure).
+- Heat Level increments crowd density as described in Section 4 but does not end the run.
+- Failing a contract (target escapes) means no payout for that contract; the player can retry or skip.
+- No Blood Money or Hideout — Standard Mode has its own persistent upgrade shop (Section 10.3 note).
+
+---
+
+## 3. Game Mechanics
+
+### 3.1 The Scope & Sensory Deprivation
+
+All scope interactions are defined as **abstract actions**, not input methods. See Section 7 for the full platform input mapping.
+
+| Property | Detail |
+|---|---|
+| **Vignette** | 80% of the screen is darkened/blurred outside the scope circle |
+| **Scope FOV** | Narrow. Player must actively pan to scan the crowd. |
+| **Scope Pan** | The scope moves in response to the player's **pan action** (mouse move / drag gesture / analog stick). The mechanic is identical on all platforms — only the input source differs. |
+| **Weapon Sway** | Crosshair drifts on a Perlin-noise path at all times |
+| **Breath Hold** | Activating the **breath hold action** (hold key / hold on-screen button / hold trigger) reduces sway by 70% for up to 3 seconds. Stamina meter depletes and recharges. The action is a sustained hold on all platforms — no tap-to-toggle. |
+| **Zoom Levels** | Two zoom levels: standard and 2x. Activated via **zoom action** (scroll wheel / pinch gesture / tap button / bumper). 2x reduces scope FOV further. |
+| **Fire** | The **fire action** (left click / tap crosshair / trigger) sends the shot. On touch platforms, the fire button is a dedicated on-screen element, not a tap-anywhere interaction, to prevent accidental shots. |
+
+### 3.2 The "Color Shatter" Hit Effect
+
+When the target's `Area2D` collider is struck by the bullet point query:
+
+1. `is_grayscale = false` is set on the target's `ShaderMaterial`, instantly revealing full color.
+2. A `CPUParticles2D` emitter fires a burst of colorful 2D physics pixels outward.
+3. A color splat decal (`Sprite2D` with a randomized blood-splatter texture) is instantiated at the hit position and persists for the remainder of the level.
+4. A brief screen-shake is triggered (0.15 seconds, low intensity).
+
+**Hit detection implementation note:**
+
+Do **not** use `RayCast2D` for bullet hit detection. A raycast draws a line between two points in world space, which implies a trajectory — but this is a sniper game where the scope is looking *down* at a specific coordinate. The correct approach is a **`PhysicsPointQueryParameters2D` point query** at the exact `global_position` of the crosshair at the moment the player fires:
+
+```gdscript
+# bullet.gd — fire() method
+func fire(crosshair_global_pos: Vector2) -> void:
+    var query = PhysicsPointQueryParameters2D.new()
+    query.position = crosshair_global_pos
+    query.collision_mask = NPC_COLLISION_LAYER
+    var results = get_world_2d().direct_space_state.intersect_point(query)
+    for result in results:
+        if result.collider.is_in_group("target"):
+            result.collider.on_hit()
+            return
+        elif result.collider.is_in_group("npc"):
+            result.collider.on_civilian_hit()
+            return
+```
+
+This is more accurate, simpler, and has no edge cases around line-of-sight clipping through walls.
+
+### 3.3 The Grayscale Shader
+
+All world sprites (NPCs, environment, props) pass through a single `CanvasLayer` shader that desaturates them to grayscale. The shader is toggled per-node via a `ShaderMaterial` parameter, allowing individual NPCs to "pop" into color on hit without affecting others.
+
+```gdscript
+# Desaturation shader (simplified)
+shader_type canvas_item;
+uniform bool is_grayscale = true;
+void fragment() {
+    vec4 col = texture(TEXTURE, UV);
+    float gray = dot(col.rgb, vec3(0.299, 0.587, 0.114));
+    COLOR = is_grayscale ? vec4(gray, gray, gray, col.a) : col;
+}
+```
+
+**Critical layering rule — UI is exempt from the grayscale shader:**
+
+The grayscale `CanvasLayer` covers the game world only. All UI elements (HUD, Black Market, dossier, tooltips) live on a **separate `CanvasLayer` with a higher `layer` index** (e.g., world = layer 0, UI = layer 10). The UI `CanvasLayer` has no shader applied and renders in full color at all times.
+
+This is not just a technical requirement — it is a deliberate aesthetic choice. The contrast between the bleak, black-and-white game world and the vibrant, hyper-colorful UI reinforces the game's theme: in this assassin's world, money and information are the only things that have color. The bright green `+Base Cash` and bright red `×Multiplier` tooltip text will pop against the grayscale background in a way that feels intentional and stylish, not accidental.
+
+### 3.4 NPC Crowd System
+
+- NPCs are spawned from a pool using a `NpcSpawner` node.
+- Each NPC follows a randomized waypoint path through the scene.
+- NPCs use `animation__small_sprites` (32x32) animated GIF spritesheets from RetroDiffusion.
+- **Crowd density** is a configurable parameter that scales with difficulty.
+
+### 3.5 Procedural Target Placement & Occlusion Check
+
+- The target is placed by the same spawner as regular NPCs.
+- **Spawn-time occlusion check:** After placement, the engine checks the target's bounding box against all foreground `StaticBody2D` props.
+- If the target is **more than 85% occluded** at spawn, the spawner forces a new position.
+- **Dynamic occlusion (mid-hunt):** The target is not re-checked after spawn. NPCs and props can naturally occlude the target during the hunt. This is intentional and adds difficulty. However, the target's pathfinding is weighted to prefer open areas (configurable weight: `0.6` toward open space by default).
+
+---
+
+## 4. Failure States & Penalty System
+
+This section defines what happens when the player makes a mistake. Rules are annotated by mode where behavior differs.
+
+### 4.1 The Heat Level
+
+Heat is a 0–100% meter that tracks how much attention the assassin has drawn.
+
+| Mode | Heat Behavior |
+|---|---|
+| **Roguelite Run** | Heat is a **run-ending meter**. At 100%, the run is over immediately. Heat resets to 0% at the start of each new run. |
+| **Standard Mode** | Heat increments crowd density on subsequent contracts (no run-ending consequence). Heat resets between sessions. |
+
+**Heat gain per event:**
+
+| Event | Heat Gained (Roguelite) | Effect (Standard) |
+|---|---|---|
+| Civilian killed | +25% | Next contract: +20% crowd density |
+| Target escapes | +50% | Contract failed, no payout |
+| Missed shot near crowd | +0% | No effect |
+
+At 4 civilian kills in a single Roguelite Run, Heat reaches 100% and the run ends.
+
+### 4.2 Civilian Hit
+
+| Consequence | Roguelite Run | Standard Mode |
+|---|---|---|
+| **Immediate** | Civilian collapses with a gray particle burst (no color — they are innocent). | Same. |
+| **Heat** | +25% Heat | Crowd density +20% on next contract |
+| **Cash Penalty** | $200 deducted from run cash | $200 deducted |
+| **Alert Phase** | Target enters `FLEE` state at 1.5x speed toward nearest scene edge | Same |
+| **Flee Duration** | 8 seconds before target exits scene | Same |
+
+### 4.3 Target Flees (Escape)
+
+| Consequence | Roguelite Run | Standard Mode |
+|---|---|---|
+| **Heat** | +50% Heat | No heat effect |
+| **Payout** | $0 for this contract | $0 for this contract |
+| **Run state** | Run continues unless Heat hits 100% | Player can retry or skip |
+| **Cash retained** | Run cash from previous contracts is kept | Persistent cash is kept |
+
+### 4.4 Miss (No Civilian Hit)
+
+- Crowd NPCs within a radius of the bullet impact scatter briefly (run animation, 1.5 seconds).
+- The target does **not** flee on a clean miss.
+- No Heat gain. No cash penalty.
+- Behavior is identical in both modes.
+
+### 4.5 Hardcore Mode (Optional, Roguelite Run only)
+
+- One civilian kill = immediate run end (Heat jumps to 100%).
+- Unlocked after completing Standard Mode.
+- Leaderboard eligible.
+
+---
+
+## 5. Difficulty Scaling
+
+### 5.1 Campaign Ramp (Days 1–10)
+
+Difficulty escalates predictably across the 10-Day Campaign. The Contract Board always offers A/B/C tiers, but the *minimum* tier available shifts as Days progress.
+
+| Day | Min Contract Tier Available | Crowd Density Range | Hazards Available | Base Time Limit (Contract C) |
+|---|---|---|---|---|
+| 1–2 | A (Safe only) | 40–60 NPCs | None | None |
+| 3–4 | A / B | 40–80 NPCs | Rain + Umbrellas (B only) | None |
+| 5–6 | A / B / C | 60–120 NPCs | Rain, Nighttime | 60 seconds |
+| 7–8 | B / C | 80–150 NPCs | Rain, Nighttime, Nightclub | 60 seconds |
+| 9–10 | B / C / C+ | 100–200 NPCs | All hazards; C+ = compound | 45 seconds |
+
+### 5.2 Contract Tier Parameters
+
+| Parameter | Contract A (Safe) | Contract B (Risky) | Contract C (Deadly) | C+ (Compound) |
+|---|---|---|---|---|
+| **Crowd Density** | 40–60 NPCs | 80–120 NPCs | 150–200 NPCs | 200 NPCs (max) |
+| **Target Similarity** | Unique silhouette | 1–2 near-matching decoys | 3–5 near-matches; subtle differences | 5–8 near-matches |
+| **Target Movement Speed** | Slow (0.7x) | Normal (1.0x) | Fast (1.3x) | Very fast (1.6x) |
+| **Occlusion Weight** | Target prefers open areas | Neutral | Target slightly prefers cover | Target actively seeks cover |
+| **Flee Speed Multiplier** | 1.5x | 1.7x | 2.0x | 2.5x |
+| **Scope Sway Intensity** | Low | Medium | High | Very high |
+| **Breath Hold Duration** | 3 seconds | 2.5 seconds | 2 seconds | 1.5 seconds |
+| **Environmental Hazards** | None | Rain + Umbrellas (optional) | Nighttime or Nightclub + Time Limit | Two simultaneous hazards |
+| **Time Limit** | None | None | 60 seconds | 45 seconds |
+
+### 5.3 Endless Mode Scaling (Day 11+)
+
+Endless Mode removes all difficulty ceilings. Each Day beyond 10 applies a compounding penalty multiplier.
+
+| Endless Day | Heat Penalty per Civilian | Contract C Time Limit | Decoy Count Modifier | Notes |
+|---|---|---|---|---|
+| Day 11–15 | +50% (doubled from Campaign) | 30 seconds | +50% more decoys | Entry-level Endless |
+| Day 16–20 | +50% | 20 seconds | +100% more decoys | Multiplier builds become mandatory |
+| Day 21–25 | +75% | 15 seconds | +200% more decoys | Near-impossible without Rule Breaker perks |
+| Day 26+ | +100% (one kill = run over) | 10 seconds | +300% more decoys | Effectively Hardcore Mode |
+
+**Near-Match Decoys:** In Contract B and above, the `img2img` pipeline generates near-match decoys that share one or two visual traits with the target. See Section 8.4 for the generation pipeline.
+
+**Critical implementation note — Base Cash must scale exponentially in Endless Mode:**
+
+The difficulty penalties in Endless Mode (10-second timers, doubled Heat, 300% more decoys) are only survivable if the reward keeps pace. If a Day 30 contract offers $1,000 base cash, even a 100× multiplier yields only $100,000 — nowhere near the $500 billion threshold for Tier 6. The `endless_mode.gd` singleton must apply an **exponential base cash multiplier** to every contract beyond Day 10:
+
+| Endless Day | Base Cash Multiplier | Example: $1,000 base becomes |
+|---|---|---|
+| Day 11–15 | ×10 | $10,000 |
+| Day 16–20 | ×100 | $100,000 |
+| Day 21–25 | ×1,000 | $1,000,000 |
+| Day 26–30 | ×100,000 | $100,000,000 |
+| Day 31+ | ×10,000,000 | $10,000,000,000 |
+
+These multipliers apply to the raw `payout_base` in the contract config **before** the player's in-run `Total Multiplier` is applied. A skilled player with a 50× in-run multiplier on Day 30 would earn $100,000,000 × 50 = **$5 billion per contract** — putting Tier 5 within reach and Tier 6 achievable after several more days. The numbers are intentionally large; this is the fantasy the game is selling.
+
+---
+
+## 6. Audio Design
+
+Audio is a first-class mechanic in a sniper game. Every sound either builds tension or delivers payoff.
+
+### 6.1 Ambient / World
+
+| Sound | Detail |
+|---|---|
+| **Crowd Murmur** | Looping ambient track of muffled crowd noise, traffic, city sounds. Low-pass filtered to feel distant. |
+| **Crowd Scatter** | Brief burst of gasps/footsteps on a miss or civilian hit. |
+| **Wind** | Subtle wind loop while scope is active. Increases in volume at higher zoom. |
+
+### 6.2 Player / Scope
+
+| Sound | Detail |
+|---|---|
+| **Scope Raise** | Short mechanical click when scope is activated. |
+| **Breath Hold Inhale** | A slow, deliberate inhale when breath hold key is pressed. |
+| **Heartbeat** | Slow heartbeat loop while scope is active. Tempo increases as breath hold stamina depletes. |
+| **Breath Release** | Exhale sound when breath hold is released or stamina runs out. |
+
+### 6.3 Shot & Hit
+
+| Sound | Detail |
+|---|---|
+| **Gunshot** | Loud, sharp crack. Brief ringing echo (tinnitus effect, 0.5 seconds). |
+| **Bullet Whiz** | Optional: a whiz sound for near-miss shots (future feature). |
+| **Correct Hit** | A satisfying "wet" impact sound + a brief musical sting (major chord, 2–3 notes). |
+| **Civilian Hit** | A dull thud. No musical sting. Followed immediately by the crowd scatter sound. |
+
+### 6.4 UI / Menus
+
+| Sound | Detail |
+|---|---|
+| **Dossier Reveal** | Paper shuffle + photo slap sound when dossier appears. |
+| **Cash Earned** | Coin/register sound on payout. |
+| **Mission Failed** | Low, dissonant tone. |
+
+---
+
+## 7. Input & Platform Strategy
+
+The game's core mechanic — panning a scope, holding breath, and firing — must feel equally precise and satisfying on PC, mobile, and tablet. The rule is: **the mechanic never changes, only the input method does.**
+
+### 7.1 Design Constraints
+
+- No mechanic may require a keyboard shortcut that has no touch equivalent.
+- No mechanic may require pixel-precise mouse movement that is impossible with a finger.
+- The HUD must scale cleanly to all screen sizes (Godot's `CanvasLayer` + anchors).
+- Touch targets (buttons) must be a minimum of **48x48 logical pixels** to be finger-friendly.
+- The scope pan speed must be tunable per platform (touch drag feels different from mouse move at the same delta).
+
+### 7.2 Abstract Action Map
+
+All input is routed through Godot's `InputMap`. No script ever reads raw mouse/touch events directly — they all read named actions.
+
+| Abstract Action | PC (Keyboard/Mouse) | PC (Controller) | Mobile / Tablet (Touch) |
+|---|---|---|---|
+| `scope_pan` | Mouse move (while scope active) | Right analog stick | Single-finger drag on scope area |
+| `breath_hold` | Hold `Space` or `Shift` | Hold `L2` / `LT` | Hold on-screen breath button |
+| `fire` | Left mouse click | `R2` / `RT` | Tap on-screen fire button |
+| `zoom_toggle` | Scroll wheel or `Z` | `R3` (right stick click) | Pinch gesture or tap zoom button |
+| `scope_toggle` | Right mouse click or `Tab` | `L1` / `LB` | Tap scope-raise button |
+| `pause` | `Escape` | `Start` / `Menu` | Tap pause button |
+
+### 7.3 Touch HUD Layout
+
+On mobile and tablet, the screen is divided into two zones:
+
+```
+┌─────────────────────────────────────────────────────┐
+│                                                     │
+│              SCOPE VIEW (pan zone)                  │
+│         (drag anywhere here to pan scope)           │
+│                                                     │
+│                                                     │
+├──────────────────────┬──────────────────────────────┤
+│  [ZOOM]  [DOSSIER]   │   [BREATH HOLD]   [FIRE]     │
+│  (left side buttons) │   (right side buttons)       │
+└──────────────────────┴──────────────────────────────┘
+```
+
+- The entire upper area is the pan zone — dragging anywhere in it moves the scope.
+- Bottom-left: non-critical actions (zoom toggle, dossier view).
+- Bottom-right: primary actions (breath hold, fire). These are on the right because most players are right-handed; this is configurable for left-handed players.
+- Button layout is saved per-device and can be repositioned in settings.
+
+### 7.4 Scope Pan Sensitivity
+
+Pan sensitivity is calibrated separately per input method and stored in `settings.gd`:
+
+| Input Method | Default Sensitivity | Notes |
+|---|---|---|
+| Mouse | 1.0 | Direct 1:1 delta mapping |
+| Controller analog | 0.6 | Base sensitivity only — see dynamic acceleration note below |
+| Touch drag | 1.4 | Slightly faster to compensate for finger occlusion of screen |
+| Tablet drag | 1.1 | Between mouse and phone |
+
+All sensitivity values are user-adjustable in the settings menu.
+
+**Gamepad dynamic acceleration (controller only):**
+
+Raw analog stick input at a flat sensitivity feels clunky for a precision hidden-object game. The `scope_pan` action must use **dynamic acceleration** when the input source is a gamepad:
+
+- **Stick deflection < 30%:** Very slow pan speed (×0.2 of base sensitivity). Allows pixel-hunting and fine adjustments.
+- **Stick deflection 30–70%:** Linear ramp from slow to normal speed.
+- **Stick deflection > 70%:** Fast pan speed (×2.5 of base sensitivity). Allows rapid scanning across the full crowd.
+
+This is implemented in `input_manager.gd` by reading the raw analog axis value and applying the curve before emitting the `scope_pan` action delta. Mouse and touch inputs bypass this curve entirely — they use raw delta directly.
+
+### 7.5 Screen Resolution & Scaling
+
+Godot's stretch mode is set to `canvas_items` with `aspect = keep`. This means:
+
+- The game renders at a fixed internal resolution of **480x270** (16:9 base, 15x scale of 32x17 tiles).
+- On wider or taller screens, black bars are added (no stretching or cropping of gameplay).
+- On tablet (4:3 or 3:2 ratios), the gameplay area is letterboxed. The HUD anchors to screen edges, not the gameplay area, so buttons are never cut off.
+- Pixel art assets remain crisp at all scales because Godot's texture filter is set to `Nearest` globally.
+
+### 7.6 Platform-Specific Notes
+
+| Platform | Notes |
+|---|---|
+| **PC** | Primary development target. Mouse + keyboard is the reference control scheme. |
+| **Android** | Minimum API level 26 (Android 8.0). Touch HUD enabled automatically. |
+| **iOS** | Minimum iOS 14. Touch HUD enabled automatically. Haptic feedback on fire and hit events. |
+| **Tablet (iPad / Android tablet)** | Same as mobile but with slightly larger touch targets and adjusted pan sensitivity. Detected via screen size threshold (`> 7 inches diagonal`). |
+
+---
+
+## 8. Art Pipeline — RetroDiffusion API
+
+All game assets are generated via the RetroDiffusion API. This section documents the exact pipeline for each asset category.
+
+### 8.1 API Reference
+
+- **Endpoint:** `POST https://api.retrodiffusion.ai/v1/inferences`
+- **Auth Header:** `X-RD-Token: YOUR_API_KEY`
+- **Bug Fix Note:** The `img2img` helper function must **not** include `"model": model` in the payload dictionary, as `model` is not a defined parameter. The API infers the model from `prompt_style`.
+
+### 8.2 Crowd NPC Generation (The Decoys)
+
+**Goal:** Generate a large, diverse pool of generic, neutral crowd characters.
+
+| Parameter | Value |
+|---|---|
+| `prompt_style` | `animation__small_sprites` |
+| `width` / `height` | `32` / `32` (locked by style) |
+| `num_images` | `1` per call (animation styles only support 1) |
+| `remove_bg` | `true` |
+| `return_spritesheet` | `true` (outputs PNG spritesheet) |
+
+**Prompt examples:**
+- `"generic city pedestrian, neutral clothing, no distinguishing features"`
+- `"office worker in gray suit, short hair"`
+- `"casual street person, hoodie, jeans"`
+
+**Output:** Transparent PNG spritesheets. Each sheet contains the full 4-direction walk + idle animation frames per the `animation__small_sprites` format.
+
+### 8.3 Target Generation (The `img2img` Pipeline)
+
+**Goal:** Generate assassination targets that share the exact silhouette and pose of a base crowd NPC but have distinctive, colorful clothing/features.
+
+**Why `img2img`:** Generating targets from scratch risks producing a character with a different art style, proportions, or pose than the crowd. The player would spot them by "looking different" rather than by solving the color puzzle. `img2img` preserves the base silhouette while swapping visual details.
+
+**Pipeline:**
+1. Select a base crowd NPC spritesheet as `input_image`.
+2. Convert to base64 RGB (strip transparency before encoding).
+3. Call the API with a distinctive prompt.
+4. Keep `strength` between `0.5` and `0.7` to preserve silhouette.
+
+| Parameter | Value |
+|---|---|
+| `prompt_style` | `animation__small_sprites` |
+| `width` / `height` | `32` / `32` |
+| `input_image` | Base64 RGB of base NPC |
+| `strength` | `0.5` – `0.7` |
+| `remove_bg` | `true` |
+| `return_spritesheet` | `true` |
+
+**Prompt examples (target-specific):**
+- `"neon pink cyberpunk jacket, gold chains, shaved head"`
+- `"bright red trench coat, yellow tie, round glasses"`
+- `"purple hoodie with white logo, orange sneakers"`
+
+### 8.4 Decoy NPC Generation (Near-Matches)
+
+**Goal:** Generate 1–5 NPCs per contract that share one visual trait with the target, creating false positives.
+
+**Pipeline:** Same as Target Generation (7.3), but use a prompt that matches only *one* trait:
+- If target has "neon pink jacket": generate a decoy with `"neon pink jacket, completely different pants and hair"`
+- Keep `strength` at `0.4` – `0.5` (less adherence to base, more variation).
+
+### 8.5 Environment / World Assets
+
+| Asset Type | Style | Notes |
+|---|---|---|
+| **Ground Tiles** | `rd_tile__tileset` (16x16 or 32x32) | Use `tile_x: true, tile_y: true` for seamless tiling |
+| **City Buildings** | `rd_plus__isometric_asset` | `remove_bg: true` for layering |
+| **Street Props** (lampposts, cars, benches) | `rd_plus__topdown_asset` | `remove_bg: true` |
+| **UI Panels / Dossier Frame** | `rd_pro__ui_panel` or `rd_fast__ui` | |
+| **Blood Splat Decals** | `rd_pro__default` | Prompt: `"top-down view blood splatter, pixel art, transparent background"` |
+| **Upgrade Icons** | `rd_plus__skill_icon` (16x16–128x128) | |
+
+### 8.6 Cost Estimation
+
+Using the pricing formulas from the API docs:
+
+| Asset | Style | Est. Cost per Image |
+|---|---|---|
+| Crowd NPC animation | `animation__small_sprites` | $0.07 |
+| Target (img2img) | `animation__small_sprites` | $0.07 |
+| Ground tileset | `rd_tile__tileset` | $0.10 |
+| City building | `rd_plus__isometric_asset` | ~$0.025 |
+| Street prop | `rd_plus__topdown_asset` | ~$0.025 |
+
+**Estimated batch for one full level:** ~50 crowd NPCs + 1 target + 5 decoys + 10 props + 2 tilesets = ~$4.10 per level asset batch. Assets are reused across contracts.
+
+---
+
+## 9. Asset Resolution Standard
+
+All assets must conform to these standards for consistent visual coherence.
+
+| Asset Category | Resolution | Format | Notes |
+|---|---|---|---|
+| **NPC Characters** (crowd, target, decoys) | 32x32 | PNG spritesheet (transparent) | Locked by `animation__small_sprites` style |
+| **Ground Tiles** | 32x32 | PNG (seamless) | |
+| **City Buildings** | 128x128 or 256x256 | PNG (transparent bg) | |
+| **Street Props** (small) | 32x32 – 64x64 | PNG (transparent bg) | |
+| **Street Props** (large, e.g., buses) | 128x128 | PNG (transparent bg) | |
+| **UI Elements** | 256x256 | PNG | |
+| **Blood Splat Decals** | 64x64 | PNG (transparent bg) | |
+| **Upgrade Icons** | 32x32 | PNG (transparent bg) | |
+
+**Pixel scale in-engine:** All assets are rendered at `3x` scale (96px per 32px tile) for visibility on modern screens. This is set globally in Godot's `Project Settings > Display > Window > Stretch`.
+
+---
+
+## 10. Progression — Run Structure & Meta
+
+### 10.1 The Roguelite Run
+
+- A run is a **10-Day Campaign**. Each Day = one contract chosen from the Contract Board.
+- After Day 10, the player chooses to Retire (lock in earnings) or Burn Identity (enter Endless Mode). See Section 2.
+- If the run ends early (Heat 100% or target escape), the campaign is over immediately.
+- **Run cash** is the volatile in-run currency. Earned from contracts, spent at the Black Market.
+- **Blood Money** is the permanent currency, earned at run end as a % of total run cash.
+
+| Scenario | Blood Money Conversion |
+|---|---|
+| Retire at Day 10 | 100% of total run cash |
+| Retire from Endless Mode (manual) | 100% of total run cash |
+| Run ended by Heat / escape | 50% of total run cash |
+
+- Even a failed run always produces some permanent progress.
+- **The Payout Formula:** `Contract Payout = Base Cash × Total Multiplier`
+  - Base Cash is the flat value shown on the contract card.
+  - Total Multiplier starts at 1.0x and is modified by Black Market upgrades (see Section 10.2).
+  - Multipliers stack multiplicatively, not additively — a 2x and a 3x upgrade together = 6x, not 5x.
+
+### 10.2 The Black Market (In-Run Upgrades)
+
+Between contracts, the player visits the **Black Market** to spend **run cash** on upgrades. All upgrades last for the current run only and are lost when the run ends. The shop offers a random selection of upgrades each visit — not all 40 are available every time.
+
+**The Economy Strategy:** Buy `+Base Cash` upgrades (Category B) in Days 1–4 to build a war chest. Pivot to `×Multiplier` upgrades (Category A) in Days 5–10 to compound that base into massive payouts. In Endless Mode, Category A upgrades become mandatory for survival.
+
+---
+
+#### Category A: Scaling Multipliers — The "Endless" Engines
+
+*Grant compounding ×Multipliers. In Endless Mode, these are the only path to Trillion-Dollar payouts.*
+
+| # | Upgrade | Cost | Effect |
+|---|---|---|---|
+| 1 | **The Metronome** | $400 | +0.2× multiplier for every consecutive shot landed without missing. Resets to 0 on a miss or civilian hit. |
+| 2 | **The Pension Plan** | $350 | +0.1× multiplier for every second remaining on the clock when the target dies. |
+| 3 | **The Vulture** | $500 | +0.15× multiplier for every decoy currently rendered on screen. Extremely powerful in Endless Mode. |
+| 4 | **Deep Breaths** | $300 | +0.5× multiplier for every 5 seconds spent actively holding breath before firing. |
+| 5 | **Snowball Effect** | $450 | +0.05× multiplier for every $10,000 currently in the bank. |
+| 6 | **The Perfectionist** | $600 | +1.0× multiplier if the bullet hits the exact center pixel of the target's bounding box. |
+| 7 | **Heat Seeker** | $350 | +0.2× multiplier for every 10% of Heat currently active. High risk, high reward. |
+| 8 | **The Grinder** | $250 | +0.01× multiplier for every distinct generic NPC the crosshair sweeps over before firing. |
+| 9 | **Escalation Protocol** | $700 | +0.15× multiplier permanently added to base stats after every successful contract. |
+| 10 | **The Pacifist** | $200 | +0.5× multiplier every time a contract is deliberately skipped and the board is rerolled. |
+
+---
+
+#### Category B: Economy & Interest — The "War Chest" Builders
+
+*Generate massive +Base Cash to feed into multipliers during the early Campaign.*
+
+| # | Upgrade | Cost | Effect |
+|---|---|---|---|
+| 1 | **Offshore Account** | $300 | Earn 10% interest on banked cash at the end of every round. |
+| 2 | **Compound Interest** | $500 | The interest rate of Offshore Account increases by 1% after every payout (requires Offshore Account). |
+| 3 | **Insurance Fraud** | $150 | Shooting a civilian grants +$10,000 base cash, but adds +25% Heat. |
+| 4 | **Crypto Wallet** | $200 | Base contract cash fluctuates randomly between −50% and +400% when the trigger is pulled. |
+| 5 | **Loyalty Program** | $250 | Rerolling the contract board is completely free. |
+| 6 | **Insider Trading** | $400 | Reveals the exact payout of all contracts, including hidden RNG bonuses, before selection. |
+| 7 | **The Fence** | $300 | Allows selling other owned upgrades back to the shop for 300% of their original purchase price. |
+| 8 | **Blood Money (Upgrade)** | $350 | Grants +$500 base cash for every decoy present in the level. |
+| 9 | **Tax Evasion** | $400 | Base contract value is doubled, but all shop prices increase by 25%. |
+| 10 | **Golden Parachute** | $500 | If the run fails, 10% of total banked cash carries over to the next run as starting capital. |
+
+---
+
+#### Category C: Conditional Spikes — The "Build-Defining" Perks
+
+*Grant massive ×Multipliers if specific RNG conditions are met in the level. These make choosing contracts on the Contract Board a strategic puzzle.*
+
+| # | Upgrade | Cost | Effect |
+|---|---|---|---|
+| 1 | **The "Red" Notice** | $400 | Targets wearing any red clothing grant ×3 payout. |
+| 2 | **Night Owl** | $450 | All contracts taken at Nighttime grant ×4 payout. |
+| 3 | **Close Quarters** | $350 | If the target is within 10 pixels of a civilian when shot, payout is ×3. |
+| 4 | **The Umbrella Corp** | $400 | Levels with Rain + Umbrellas weather grant ×4 payout. |
+| 5 | **The Sprinter** | $300 | If the target is actively moving when the bullet hits, ×3 payout. |
+| 6 | **Neon Lights** | $500 | Targets generated with 3 or more distinct colors in their palette grant ×5 payout. |
+| 7 | **The VIP** | $550 | Targets surrounded by at least 5 identical decoys grant ×5 payout. |
+| 8 | **Fish in a Barrel** | $300 | Levels with Extreme crowd density grant ×2 payout. |
+| 9 | **Lone Wolf** | $350 | If the target is standing completely alone (no NPCs within 50 pixels), ×4 payout. |
+| 10 | **Colorblind** | $800 | If the target is generated wearing entirely grayscale colors (white/black/grey), ×15 payout. |
+
+---
+
+#### Category D: Rule Breakers — The "Glass Cannon" Perks
+
+*Game-breaking mechanics with terrifying trade-offs. These are the only path to Trillion-Dollar payouts in Endless Mode.*
+
+| # | Upgrade | Cost | Effect |
+|---|---|---|---|
+| 1 | **One in the Chamber** | $600 | Start every contract with exactly 1 bullet. Miss = run fails. ×5 multiplier. |
+| 2 | **The Burner Phone** | $500 | Destroys all other active upgrades instantly, but grants +$250,000 base cash permanently for this run. |
+| 3 | **Adrenaline Junkie** | $700 | Heat Level permanently locked at 99% (one civilian kill = run over). ×10 multiplier. |
+| 4 | **Tunnel Vision** | $500 | Scope vignette is 75% smaller (near-blind). ×6 multiplier. |
+| 5 | **Russian Roulette** | $400 | Every trigger pull has a 1-in-6 chance of gun jam (instant run failure). Successful shots grant ×8 payout. |
+| 6 | **No Scope** | $800 | Crosshair is completely invisible. ×12 multiplier. |
+| 7 | **The Clock is Ticking** | $600 | All contract time limits reduced to a maximum of 10 seconds. +$500,000 base cash. |
+| 8 | **Double Agent** | $700 | Must shoot and kill a decoy *before* shooting the target. ×20 multiplier. |
+| 9 | **Fragile Glass** | $300 | Taking more than 30 seconds to ID the target resets the multiplier to 1×. |
+| 10 | **Zero Tolerance** | $1000 | A single civilian casualty deletes the entire save file (wipes meta-progression). Grants ×50 multiplier for this run. |
+
+### 10.3 The Hideout (Meta-Progression)
+
+Between runs, the player visits the Hideout to spend **Blood Money** on permanent unlocks that persist across all future runs.
+
+**Biome Unlocks** — add new venue types to the Contract Board procedural pool:
+
+| Unlock | Blood Money Cost | Adds to Pool |
+|---|---|---|
+| Subway Station | $500 | Underground crowd, low ceilings, pillars as occlusion props |
+| Casino Floor | $800 | Dense crowd, flashing lights VFX, suited NPCs |
+| Rooftop Party | $600 | Open-air, wind increases scope sway, sparse cover |
+| Street Market | $400 | Stalls as occlusion props, colorful awnings (grayscale) |
+
+**Rifle Unlocks** — change the starting weapon for future runs:
+
+| Unlock | Blood Money Cost | Trade-off |
+|---|---|---|
+| Semi-Auto Rifle | $600 | Faster follow-up shots; heavier base sway |
+| Suppressed Bolt-Action | $500 | Misses never scatter crowd; slightly reduced damage radius |
+| Anti-Materiel Rifle | $1000 | Penetrates occlusion props (shoots through cover); very high sway |
+
+**API Variety Tiers** — unlocks more complex RetroDiffusion prompts for target generation, introducing new visual puzzles:
+
+| Tier | Blood Money Cost | Target Visual Complexity |
+|---|---|---|
+| Tier 1 (default) | Free | Standard clothing variations (jackets, hats, shoes) |
+| Tier 2 | $400 | Cyberpunk / fantasy elements (mohawks, trench coats, goggles) |
+| Tier 3 | $900 | Sci-fi armor, oversized accessories, extreme visual complexity |
+
+Higher tiers are additive — unlocking Tier 3 adds Tier 3 targets to the pool alongside Tier 1 and 2.
+
+**Standard Mode** is available from the start and is not a Hideout unlock.
+
+### 10.4 Performance Scoring
+
+#### Roguelite Run (Campaign & Endless)
+
+The payout formula is: **`Contract Payout = Base Cash × Total Multiplier`**
+
+- **Base Cash** is the flat value shown on the contract card before accepting it.
+- **Total Multiplier** starts at 1.0× and is modified by Black Market upgrades (Category A, C, D).
+- Multipliers stack **multiplicatively**: a 2× and a 3× upgrade together = 6×, not 5×.
+- Penalties are applied to Base Cash before the multiplier is applied.
+
+| Event | Effect on Payout |
+|---|---|
+| Target eliminated | Full `Base Cash × Multiplier` paid out |
+| Clean shot (no misses) | Base Cash +$200 before multiplier |
+| Speed bonus (under 60 seconds) | Base Cash +$100 before multiplier |
+| Civilian killed | Base Cash −$200 per civilian; Heat +25% |
+| Mission failed (target escaped) | $0 payout; Heat +50% |
+
+**Example:** Base Cash $500, clean shot (+$200), speed bonus (+$100) = $800 base. With a 5× multiplier = **$4,000 payout**.
+
+#### Standard Mode
+
+Standard Mode uses flat bonuses without a multiplier system.
+
+| Action | Cash Reward / Penalty |
+|---|---|
+| Target eliminated | +$500 base |
+| Clean shot (no misses) | +$200 bonus |
+| Speed bonus (under 60 seconds) | +$100 bonus |
+| Civilian killed | −$200 per civilian |
+| Mission failed (target escaped) | $0 payout |
+
+### 10.5 Failure & Persistence
+
+| Scenario | Roguelite Run | Standard Mode |
+|---|---|---|
+| **Contract failed** (target escaped) | $0 payout; run continues if Heat < 100% | $0 payout; retry or skip |
+| **Heat 100%** | Run ends; 50% Blood Money conversion | N/A (Heat has no run-ending effect) |
+| **Player retires** | Run ends; 100% Blood Money conversion | N/A |
+| **Hardcore Mode** | 1 civilian kill = run ends immediately | N/A |
+| **Upgrades on run end** | All Safehouse upgrades lost | Upgrades persist across sessions |
+
+---
+
+## 11. Technical Architecture (Godot 4)
+
+This section outlines the intended module structure for the Godot project. Each file has a single responsibility.
+
+```
+scope-it-out/
+├── scenes/
+│   ├── main_menu/
+│   ├── mode_select/             # Roguelite Run vs Standard Mode selection screen
+│   ├── contract_board/          # 3-contract selection screen (Roguelite Run only)
+│   │   ├── contract_board.tscn
+│   │   └── contract_board.gd    # Generates 3 contract configs, displays risk/reward
+│   ├── safehouse/               # In-run upgrade shop (Roguelite Run only)
+│   │   ├── safehouse.tscn
+│   │   └── safehouse.gd         # Displays in-run upgrades, deducts run cash
+│   ├── hideout/                 # Meta-progression shop (between runs)
+│   │   ├── hideout.tscn
+│   │   └── hideout.gd           # Displays permanent unlocks, deducts Blood Money
+│   ├── day10_choice/            # Day 10 branching screen: Retire vs Burn Identity
+│   │   ├── day10_choice.tscn
+│   │   └── day10_choice.gd      # Calculates total cash, evaluates Retirement Tier, branches to cinematic or Endless
+│   ├── retirement/              # Retirement cinematic scenes (one per tier)
+│   │   ├── retirement_tier1.tscn
+│   │   ├── retirement_tier2.tscn
+│   │   ├── retirement_tier3.tscn
+│   │   ├── retirement_tier4.tscn
+│   │   ├── retirement_tier5.tscn
+│   │   └── retirement_tier6.tscn
+│   ├── contract/                # The main sniper level scene
+│   │   ├── contract.tscn
+│   │   ├── contract.gd          # Level orchestrator
+│   │   ├── scope_overlay/       # Vignette, zoom, sway
+│   │   ├── npc_spawner/         # Crowd + target placement
+│   │   ├── bullet_system/       # Raycast, hit detection
+│   │   ├── grayscale_system/    # Shader management
+│   │   └── splat_system/        # Color decal instantiation
+│   └── ui/
+│       ├── dossier.tscn         # Target briefing card
+│       ├── hud.tscn             # Breath meter, run cash, heat %
+│       └── results.tscn         # Post-contract score screen
+├── scripts/
+│   ├── npc/
+│   │   ├── npc_base.gd          # Base NPC class (movement, animation)
+│   │   ├── npc_crowd.gd         # Generic crowd behavior
+│   │   ├── npc_target.gd        # Target behavior (flee state, occlusion weight)
+│   │   └── npc_spawner.gd       # Placement, occlusion check, pool management
+│   ├── player/
+│   │   ├── scope.gd             # Sway, zoom, breath hold
+│   │   └── bullet.gd            # Raycast, hit resolution
+│   ├── systems/
+│   │   ├── grayscale.gd         # Shader toggle management
+│   │   ├── splat.gd             # Decal instantiation
+│   │   ├── audio.gd             # Sound manager (singleton)
+│   │   ├── contract.gd          # Contract config generation, scoring
+│   │   ├── run_manager.gd       # Tracks active run state: heat %, run cash, day number, is_endless flag (singleton)
+│   │   ├── multiplier.gd        # Tracks total multiplier value; applies all Category A/C/D upgrade effects (singleton)
+│   │   ├── endless_mode.gd      # Manages Endless Mode scaling: day-based penalty multipliers, decoy flood (singleton)
+│   │   ├── retirement.gd        # Evaluates total cash against Retirement Tier thresholds; triggers cinematic (singleton)
+│   │   ├── blood_money.gd       # Run cash → Blood Money conversion, Hideout purchase logic (singleton)
+│   │   ├── api_variety.gd       # Tracks which RetroDiffusion prompt tiers are unlocked; builds prompt strings (singleton)
+│   │   ├── progression.gd       # Save/load all persistent state: Blood Money, unlocks, Standard Mode progress (singleton)
+│   │   ├── input_manager.gd     # Abstracts mouse/touch/controller → named actions (singleton)
+│   │   └── settings.gd          # Pan sensitivity, handedness, HUD layout per platform (singleton)
+│   └── ui/
+│       ├── dossier.gd
+│       ├── hud.gd
+│       ├── results.gd
+│       ├── contract_board.gd    # UI logic for contract selection cards
+│       ├── safehouse.gd         # UI logic for in-run shop
+│       └── hideout.gd           # UI logic for meta-progression shop
+├── assets/
+│   ├── npcs/                    # Generated spritesheet PNGs
+│   ├── environment/             # Tiles, buildings, props (per biome subfolder)
+│   │   ├── city_block/
+│   │   ├── subway/
+│   │   ├── casino/
+│   │   ├── rooftop/
+│   │   └── street_market/
+│   ├── ui/                      # Dossier frames, HUD elements, shop panels
+│   ├── vfx/                     # Splat decals, particles, hazard overlays
+│   └── audio/                   # SFX, ambient tracks (per biome subfolder)
+├── tools/
+│   └── retrodiffusion/
+│       ├── generate_crowd.py         # Batch NPC generation
+│       ├── generate_target.py        # img2img target generation
+│       ├── generate_decoys.py        # Near-match decoy generation
+│       ├── generate_environment.py   # Tiles, props, biome assets
+│       └── rd_client.py              # Shared API client (no `model` key)
+├── GDD.md                       # This document
+└── ROADMAP.md
+```
+
+### 11.1 Key Godot Systems
+
+| System | Godot Node/Feature | Notes |
+|---|---|---|
+| Grayscale shader | `ShaderMaterial` on `CanvasLayer` (layer 0) | Per-sprite `is_grayscale` uniform. UI lives on a separate `CanvasLayer` (layer 10) with no shader — always renders in full color. See Section 3.3. |
+| Bullet hit detection | `PhysicsPointQueryParameters2D` | Point query at crosshair `global_position` on fire. Checks `Area2D` colliders on NPCs. More accurate than `RayCast2D` for point-and-click 2D shooting. See Section 3.2. |
+| NPC animation | `AnimatedSprite2D` | Driven by spritesheet from RetroDiffusion |
+| Crowd pathfinding | `NavigationAgent2D` | Waypoint-based, not full navmesh |
+| Splat decals | `Sprite2D` instantiated at runtime | Persists for level duration |
+| Save/load | `FileAccess` + JSON | Stores Blood Money, permanent unlocks, Standard Mode progress |
+| Run state | `run_manager.gd` singleton | Tracks heat %, run cash, day number, is_endless flag, active upgrades |
+| Multiplier engine | `multiplier.gd` singleton | Tracks total ×multiplier; evaluates all Category A/C/D upgrade conditions each shot |
+| Endless Mode | `endless_mode.gd` singleton | Applies day-based penalty scaling beyond Day 10 |
+| Retirement | `retirement.gd` singleton | Compares total cash to tier thresholds; loads correct cinematic scene |
+| Blood Money | `blood_money.gd` singleton | Handles conversion math and Hideout purchase validation |
+| API variety | `api_variety.gd` singleton | Builds prompt strings based on unlocked tiers; called by `generate_target.py` |
+| Input abstraction | `InputMap` + `input_manager.gd` singleton | All gameplay code reads named actions only; never raw input events |
+| Touch HUD | `CanvasLayer` with `Control` nodes | Visible only when `OS.has_touchscreen_ui_hint()` returns true |
+| Screen scaling | Godot stretch mode `canvas_items`, aspect `keep` | Internal resolution 480x270; pixel-perfect on all screens |
+| Platform detection | `OS.get_name()` + screen size check | Drives sensitivity defaults and HUD layout at startup |
+
+---
+
+## 12. Open Questions / TBD
+
+These items need decisions before implementation begins.
+
+| # | Question | Options | Priority |
+|---|---|---|---|
+| 1 | **Perspective:** Top-down or side-scrolling? | Top-down (crowd density easier to manage) vs. side-scroll (more cinematic) | HIGH |
+| 2 | ~~**Scope movement:** Mouse-driven pan or controller analog?~~ | **RESOLVED (v0.2):** All input methods supported via `InputMap` abstraction. See Section 7. | — |
+| 3 | ~~**Contract count for v1.0:** How many levels?~~ | **RESOLVED (v0.4):** Roguelite Run Campaign = exactly 10 Days. Endless Mode has no cap. Standard Mode = 10 contracts. | — |
+| 4 | **Dossier format:** Static portrait or animated? | Static 32x32 PNG vs. animated GIF | MEDIUM |
+| 5 | ~~**Heat system:** Does heat reset between sessions?~~ | **RESOLVED (v0.3):** Heat resets to 0% at the start of each new Roguelite Run. In Standard Mode, heat resets between sessions. See Section 4.1. | — |
+| 6 | **Multiplayer:** Co-op spotter + shooter? | Out of scope for v1.0 | LOW |
+| 7 | ~~**Platform target:** PC only or mobile?~~ | **RESOLVED (v0.2):** PC primary, mobile/tablet parity from day one. See Section 7. | — |
+| 8 | **Left-handed touch layout:** Mirror the HUD? | Auto-detect dominant hand vs. manual setting in options | LOW |
+| 9 | **Haptic feedback intensity:** How strong on mobile hit events? | Subtle (short pulse) vs. strong (long rumble) | LOW |
+| 10 | **Contract Board reveal:** Show all 3 contracts simultaneously, or reveal them one at a time (adding a "scout" mechanic where seeing all 3 costs run cash)? | Simultaneous (simpler, faster) vs. sequential reveal (more tension, additional economy layer) | MEDIUM |
+| 11 | **Blood Money conversion rate:** Fixed % or variable based on run depth? | Fixed 50%/100% (predictable) vs. depth multiplier (rewards longer runs more) | MEDIUM |
+| 12 | **Day 10 Choice UI:** How long does the player have to decide between Retire and Burn Identity? | Instant choice (no pressure) vs. 30-second timer (adds tension, forces a decision) | MEDIUM |
+| 13 | **Endless Mode entry cost:** Should Burning Identity have a cost (e.g., lose all current upgrades) to make the choice feel weighty? | Free entry (pure upside) vs. cost (e.g., lose 1 random upgrade, or pay $X run cash) | MEDIUM |
+| 14 | **Zero Tolerance upgrade:** Deleting the save file is extreme. Should it wipe ALL meta-progression or only the current run's Blood Money? | Full wipe (terrifying, leaderboard-worthy) vs. partial wipe (current run Blood Money only) | HIGH |
+| 15 | **Day 10 Choice UI implementation:** The original proposal mentioned C#. This project uses GDScript. The `day10_choice.gd` script handles this. Confirm GDScript is the target language. | GDScript (confirmed) | — |
+
+---
+
+---
+
+## 13. Environmental Hazards
+
+Environmental hazards are first-class mechanics that modify the **identification challenge**, not just the shooting challenge. They are tied to Contract Board tiers (see Section 5) and are generated using additional RetroDiffusion assets.
+
+All hazards are implemented as modular overlays or spawner flags — the base contract scene is unchanged; hazards are layered on top.
+
+| Hazard | Contract Tier | Mechanical Effect | Implementation | API Asset Needed |
+|---|---|---|---|---|
+| **Nighttime** | B / C | Map rendered darker (additional darken pass on the grayscale shader). A narrow flashlight cone is attached to the scope — only the illuminated area is visible. | `CanvasModulate` darkness + `Light2D` cone following scope position | Dark tileset variant (`rd_tile__tileset` with night prompt) |
+| **Rain + Umbrellas** | B / C | 50% of NPCs spawn carrying a black-and-white umbrella prop above their head. From a top-down perspective, umbrellas occlude the NPC's clothing and hair — only silhouette edges are visible. | Umbrella `Sprite2D` parented to NPC, rendered above NPC layer | Umbrella prop 32x32 (`rd_plus__topdown_asset`, `remove_bg: true`) |
+| **Packed Venue (Nightclub)** | C | Crowd density is at maximum. Periodic colored light-flash VFX pulses across the scene (does not break grayscale — it is a white flash, not color). Creates visual noise. | `AnimationPlayer` driving a `CanvasModulate` flash; club-specific tileset | Club floor tileset (`rd_tile__tileset` with nightclub prompt) |
+| **Time Limit** | C | A 60-second countdown timer appears in the HUD. When it reaches 0, the target immediately enters `FLEE` state regardless of Heat. | `Timer` node in `contract.gd`; HUD element in `hud.tscn` | HUD timer graphic (`rd_fast__ui`) |
+| **C+ Compound Hazard** | C+ (deep run) | Two hazards are active simultaneously (e.g., Nighttime + Umbrellas). Unlocked after 3 completed contracts in a Roguelite Run. | Both hazard flags set in contract config | Assets from both individual hazards |
+
+### 13.1 Hazard Audio
+
+Each hazard adds to the ambient audio layer (see Section 6.1):
+
+| Hazard | Audio Addition |
+|---|---|
+| Nighttime | Crickets, distant traffic, quieter crowd murmur |
+| Rain + Umbrellas | Rain loop, umbrella open/close sounds on NPC spawn |
+| Nightclub | Muffled bass music loop, crowd cheering |
+| Time Limit | Ticking sound in final 10 seconds; urgent heartbeat tempo increase |
+
+### 13.2 Hazard Flags in Contract Config
+
+Each contract is defined as a data object. Hazards are boolean flags on that object:
+
+```gdscript
+# contract_config.gd (data class)
+var payout_base: int
+var crowd_density: int
+var time_limit: int        # 0 = no limit
+var hazard_nighttime: bool
+var hazard_rain: bool
+var hazard_nightclub: bool
+var contract_tier: String  # "A", "B", "C", "C+"
+var venue_type: String     # "city_block", "subway", "casino", "rooftop", "street_market"
+var day_number: int        # 1–10 for Campaign; 11+ for Endless Mode
+var is_endless: bool       # true when day_number > 10
+```
+
+The `contract_board.gd` script generates 3 `ContractConfig` objects per board display, randomizing hazard flags within the rules of each tier.
+
+---
+
+---
+
+## 14. Retirement Tiers & Endings
+
+The Retirement Tier is determined by the player's **total run cash** at the moment they choose to Retire (either at Day 10 or from Endless Mode). The `retirement.gd` singleton compares the total against the thresholds below and loads the corresponding cinematic scene.
+
+Tiers 1–4 are accessible by retiring at Day 10. Tiers 5–6 require entering Endless Mode and surviving long enough to reach their cash thresholds — the multiplier stacking from Category A and D upgrades is the only realistic path.
+
+### 14.1 Retirement Tier Table
+
+| Tier | Name | Cash Threshold | Mode Required |
+|---|---|---|---|
+| 1 | The Burnout | $0 – $10,000 | Campaign (Day 10) |
+| 2 | The Grimy Motel | $10,001 – $1,000,000 | Campaign (Day 10) |
+| 3 | The Quiet Suburbs | $1,000,001 – $50,000,000 | Campaign (Day 10) |
+| 4 | The High-Roller | $50,000,001 – $5,000,000,000 | Campaign (Day 10) |
+| 5 | The Kingpin | $5,000,000,001 – $500,000,000,000 | Endless Mode only |
+| 6 | The Trillionaire Ghost | $500,000,000,001+ | Endless Mode only |
+
+### 14.2 Cinematic Descriptions
+
+Each tier triggers a unique pixel-art cutscene rendered in the game's style. All scenes are grayscale except for deliberate color accents that reward the player visually.
+
+**Tier 1 — The Burnout ($0–$10,000)**
+A sodden cardboard box in a grayscale alleyway. A single stray dog is stealing your shoe. The rain falls. No color anywhere.
+
+**Tier 2 — The Grimy Motel ($10,001–$1,000,000)**
+A dingy, flickering neon-lit motel room. You eat cold baked beans from a can, staring out the window with paranoid, bloodshot eyes. The neon sign outside flickers in a single color — the only color in the scene.
+
+**Tier 3 — The Quiet Suburbs ($1,000,001–$50,000,000)**
+A quiet, middle-class driveway. You wash a brand-new, fully loaded electric SUV. A meticulously cultivated Japanese Black Pine bonsai sits on the porch — rendered in full green color, the only living color in the scene.
+
+**Tier 4 — The High-Roller ($50,000,001–$5,000,000,000)**
+A hyper-exclusive private omakase counter in a neon-lit city. A master chef serves gold-leaf sushi. Your custom sniper rifle rests in a glass display case on the wall — rendered in full color, gleaming.
+
+**Tier 5 — The Kingpin ($5,000,000,001–$500,000,000,000)**
+A sprawling private vineyard estate. You swirl a glass of deep red wine, looking out over rows of grapes you own entirely. Heavily armed, grayscale security guards patrol the perimeter. The wine glass is the only color in the frame.
+
+**Tier 6 — The Trillionaire Ghost ($500,000,000,001+)**
+Total, untouchable isolation. A massive hyper-modern luxury compound hidden deep in the foggy mountains. The entire world thinks you are dead. You have beaten the system. The entire scene slowly, deliberately, fades from grayscale into full color — the only moment in the entire game where the world itself is allowed to be colorful.
+
+### 14.3 Implementation Notes
+
+```gdscript
+# retirement.gd (simplified logic)
+const TIER_THRESHOLDS = [
+    [0,              "tier1"],   # The Burnout
+    [10_001,         "tier2"],   # The Grimy Motel
+    [1_000_001,      "tier3"],   # The Quiet Suburbs
+    [50_000_001,     "tier4"],   # The High-Roller
+    [5_000_000_001,  "tier5"],   # The Kingpin
+    [500_000_000_001,"tier6"],   # The Trillionaire Ghost
+]
+
+func get_retirement_tier(total_cash: int) -> String:
+    var tier = "tier1"
+    for entry in TIER_THRESHOLDS:
+        if total_cash >= entry[0]:
+            tier = entry[1]
+    return tier
+
+func trigger_retirement(total_cash: int) -> void:
+    var tier = get_retirement_tier(total_cash)
+    SceneManager.load_scene("res://scenes/retirement/retirement_%s.tscn" % tier)
+```
+
+- The `day10_choice.gd` script calls `retirement.trigger_retirement(run_manager.total_cash)` when the player selects Retire.
+- Each retirement scene is self-contained and transitions to the Hideout on completion.
+- Tier 6 scene has a unique shader transition: the `is_grayscale` uniform is animated from `true` to `false` across all scene sprites simultaneously over 8 seconds.
+
+---
+
+---
+
+## 15. Target Roster & Crowd Population Design
+
+This section defines the **curated-random target model** and the **Where's Waldo crowd philosophy** that governs how the game's population is built and drawn from at runtime.
+
+---
+
+### 15.1 Crowd NPC Philosophy — The Hidden Folks Model
+
+The generic crowd is **intentionally boring**. It is visual noise, not a puzzle. This is the core design principle borrowed from *Where's Waldo* and *Hidden Folks*: the crowd exists to obscure, not to challenge on its own terms.
+
+**Rules for crowd NPC generation:**
+
+- Each biome uses exactly **2–3 visual archetypes**. All crowd NPCs are drawn from these archetypes only.
+- Each archetype has minor surface variation (hat/no hat, bag/no bag, slight color shift) but the **same silhouette**. In grayscale, two NPCs from the same archetype are nearly indistinguishable.
+- Crowd NPCs are generated **once per biome** at build time and reused across all contracts in that biome. No live API calls for crowd generation during gameplay.
+
+**Biome archetype table:**
+
+| Biome | Archetype 1 | Archetype 2 | Archetype 3 |
+|---|---|---|---|
+| City Block | Business suit (briefcase variant / no briefcase) | Hoodie + jeans (hood up / hood down) | Casual dress / skirt (bag variant / no bag) |
+| Subway Station | Commuter coat (scarf variant / no scarf) | Backpack student (cap variant / no cap) | — (2 archetypes only; tight space) |
+| Casino Floor | Cocktail dress (clutch variant / no clutch) | Tuxedo (bow tie variant / no bow tie) | Dealer uniform (vest variant) |
+| Rooftop Party | Streetwear hoodie (beanie variant / no beanie) | Party dress (heels variant / flats) | — (2 archetypes only; sparse crowd) |
+| Street Market | Vendor apron (stall variant / no stall) | Shopper casual (bag variant / no bag) | Tourist (camera variant / no camera) |
+
+**Why this works:** When the player scans 150 near-identical grayscale silhouettes, the target's unique shape becomes the only signal. The crowd's sameness is the puzzle's difficulty, not its content.
+
+---
+
+### 15.2 The 50-Target Roster
+
+Targets are **pre-authored and hand-curated**. The runtime draws randomly from this pool, filtered by contract tier. This replaces fully procedural target generation with a model that guarantees puzzle quality and `img2img` output consistency.
+
+**Generation pipeline (offline, build-time only):**
+1. Each target's `Visual Prompt` is passed to the `img2img` pipeline (Section 8.3) using a matching-archetype base NPC as `input_image`.
+2. Output is manually reviewed against the approval criteria: silhouette preserved, signature trait clearly visible at 32x32, decoy trap trait is present but not dominant.
+3. Approved assets are stored as named files: `target_01_flamingo.png`, `target_02_consul.png`, etc.
+4. Rejected outputs are regenerated with adjusted `strength` (±0.05) until approved.
+5. **No live API calls occur during gameplay.** The runtime selects a pre-approved asset from the pool.
+
+**Total generation cost:** 50 targets × $0.07 = **$3.50 one-time** (plus ~10% regeneration buffer = ~$3.85).
+
+---
+
+#### Tier A Targets (Contracts 1–15) — Unique, Bold Silhouettes
+
+*Tier A targets have one unmistakable signature trait. Decoys share only a surface detail, not the full silhouette.*
+
+| # | Codename | Visual Prompt | Signature Trait | Decoy Trap |
+|---|---|---|---|---|
+| 01 | The Flamingo | neon pink jacket, white slacks, shaved head | Neon pink jacket | Pink shirt decoys |
+| 02 | The Consul | bright red trench coat, yellow tie, round glasses | Red trench coat | Red jacket decoys |
+| 03 | The Canary | all-yellow tracksuit, white sneakers, ponytail | Full yellow outfit | Yellow hoodie decoys |
+| 04 | The Lumberjack | red-and-black flannel shirt, work boots, thick beard | Red flannel pattern | Red shirt decoys |
+| 05 | The Tourist | Hawaiian shirt, cargo shorts, camera around neck | Camera + Hawaiian shirt | Camera-only decoys |
+| 06 | The Nun | full black habit, white wimple, rosary beads | White wimple | Black coat decoys |
+| 07 | The Sailor | white naval uniform, gold epaulettes, captain's hat | Captain's hat | White uniform decoys |
+| 08 | The Cowboy | tan duster coat, wide-brim hat, boots with spurs | Wide-brim hat | Hat-only decoys |
+| 09 | The Surgeon | green scrubs, surgical mask, latex gloves | Surgical mask | Mask-only decoys |
+| 10 | The Mime | black-and-white striped shirt, beret, white face paint | White face paint | Striped shirt decoys |
+| 11 | The Beekeeper | full white beekeeper suit, mesh veil, gloves | Mesh veil headgear | White suit decoys |
+| 12 | The Referee | black-and-white vertical stripes, whistle lanyard | Vertical stripe pattern | Striped shirt decoys |
+| 13 | The Lifeguard | red swimsuit, white zinc on nose, rescue tube | Red swimsuit + zinc | Red shirt decoys |
+| 14 | The Astronaut | white space suit, reflective visor, mission patch | Reflective visor | White suit decoys |
+| 15 | The Bellhop | burgundy uniform, gold buttons, pillbox hat | Pillbox hat + gold buttons | Burgundy coat decoys |
+
+---
+
+#### Tier B Targets (Contracts 16–30) — Two-Trait Combos, One Shared Decoy Trait
+
+*Tier B targets require the player to match two traits simultaneously. Decoys share exactly one.*
+
+| # | Codename | Visual Prompt | Signature Trait | Decoy Trap |
+|---|---|---|---|---|
+| 16 | The Bishop | white priest collar, black suit, grey beard | Priest collar + grey beard | Black suit decoys |
+| 17 | The Broker | pinstripe suit, leather briefcase, brown fedora | Fedora + briefcase combo | Briefcase-only decoys |
+| 18 | The Duchess | oversized fur coat, pearl necklace, stiletto heels | Fur coat silhouette | Pearl necklace decoys |
+| 19 | The Chemist | yellow hazmat suit, respirator mask, clipboard | Hazmat suit + respirator | Yellow jacket decoys |
+| 20 | The Sommelier | black waistcoat, white gloves, wine bottle in hand | White gloves + wine bottle | Black waistcoat decoys |
+| 21 | The Paparazzi | press vest with pockets, large camera, press badge | Press vest + large camera | Camera-only decoys |
+| 22 | The Gambler | velvet blazer, poker chip in hand, slicked hair | Velvet blazer + poker chip | Slicked hair decoys |
+| 23 | The Florist | floral apron, bucket of flowers, wide sun hat | Flowers + sun hat | Apron-only decoys |
+| 24 | The Punk | studded leather jacket, mohawk, ripped jeans | Mohawk + studded jacket | Mohawk-only decoys |
+| 25 | The Professor | tweed jacket with elbow patches, pipe, wire glasses | Elbow patches + pipe | Tweed jacket decoys |
+| 26 | The Bodyguard | black earpiece, dark sunglasses, black turtleneck | Earpiece + sunglasses | Sunglasses-only decoys |
+| 27 | The Ballerina | pink tutu, ballet slippers, hair in tight bun | Pink tutu | Ballet slipper decoys |
+| 28 | The Mechanic | oil-stained coveralls, wrench in back pocket, cap | Coveralls + wrench | Cap-only decoys |
+| 29 | The Diplomat | sash across chest, medal pins, white gloves | Sash + medals | White gloves decoys |
+| 30 | The Skater | oversized hoodie, helmet, knee pads, skateboard | Skateboard + helmet | Hoodie-only decoys |
+
+---
+
+#### Tier C Targets (Contracts 31–45) — Subtle or Camouflaged, High Decoy Count
+
+*Tier C targets are designed to blend. Their signature trait is present but small. 3–5 near-match decoys share most of their appearance.*
+
+| # | Codename | Visual Prompt | Signature Trait | Decoy Trap |
+|---|---|---|---|---|
+| 31 | The Ghost | all-white tracksuit, white sneakers, white cap | Entirely white palette | White shirt + cap decoys |
+| 32 | The Phantom | all-black tactical gear, balaclava, combat boots | Balaclava | Black hoodie + boot decoys |
+| 33 | The Shadow | dark grey hoodie, dark grey joggers, grey sneakers | Monochrome grey head-to-toe | Grey hoodie decoys |
+| 34 | The Chameleon | camouflage jacket, neutral trousers, no accessories | Camo pattern on jacket | Neutral trouser decoys |
+| 35 | The Accountant | plain grey suit, no tie, black shoes, reading glasses | Reading glasses (tiny detail) | Grey suit decoys |
+| 36 | The Janitor | dark blue uniform, mop in hand, keyring on belt | Keyring + mop combo | Blue uniform decoys |
+| 37 | The Librarian | cardigan, stack of books, reading glasses, bun | Books + cardigan combo | Cardigan-only decoys |
+| 38 | The Courier | delivery uniform, package under arm, helmet | Package + helmet | Helmet-only decoys |
+| 39 | The Gardener | green overalls, trowel in hand, dirt-stained knees | Trowel + dirt stains | Green overall decoys |
+| 40 | The Intern | ill-fitting suit, lanyard badge, coffee cup | Lanyard + coffee cup | Lanyard-only decoys |
+| 41 | The Barista | black apron, coffee cup, small notepad | Notepad + apron | Apron-only decoys |
+| 42 | The Jogger | running shoes, earbuds, sports armband | Armband + earbuds | Running shoe decoys |
+| 43 | The Dog Walker | multiple leashes, poop bag dispenser, casual coat | Multiple leashes | Casual coat decoys |
+| 44 | The Busker | guitar case on back, coin cup, fingerless gloves | Guitar case | Fingerless glove decoys |
+| 45 | The Pickpocket | slim jacket, hands in pockets, eyes scanning crowd | Hands-in-pockets posture | Slim jacket decoys |
+
+---
+
+#### Tier C+ Targets (Contracts 46–50) — Compound Camouflage, Maximum Decoy Count
+
+*Tier C+ targets are the hardest. Their signature is a combination of two subtle traits. 5–8 near-match decoys are generated. These only appear in deep Campaign (Days 9–10) and Endless Mode.*
+
+| # | Codename | Visual Prompt | Signature Trait | Decoy Trap |
+|---|---|---|---|---|
+| 46 | The Clown | polka-dot suit, orange hair, oversized shoes | Orange hair + polka dots | Orange hair decoys + polka shirt decoys |
+| 47 | The Architect | blueprint-print shirt, yellow hard hat, safety vest | Hard hat + blueprint print | Safety vest decoys |
+| 48 | The Taxidermist | taxidermy animal head mounted on backpack, beige coat | Animal head on backpack | Beige coat decoys |
+| 49 | The Conspiracy | trench coat covered in pinned notes, tin foil hat | Tin foil hat + pinned notes | Trench coat decoys |
+| 50 | The Void | entirely featureless pure black silhouette, no pixel-art outlines, no shading, no highlights | Absorbs light — zero pixel-art detail | All-black clothing decoys (which retain normal shading) |
+
+> **Note on Target 50 — "The Void":** This target is a special case. The `img2img` pipeline generates a figure rendered as a pure `#000000` silhouette with **no pixel-art outlines, no shading, and no highlights** — it absorbs light rather than reflecting it. This makes it visually distinct from ordinary black-clothed NPCs, which still have normal shading and edge pixels.
+>
+> To prevent "The Void" from feeling like a rendering bug, the sprite also has a **1-pixel glitch tell**: every 3–5 seconds (randomized), the sprite shifts exactly 1 pixel to the left for a single frame, then snaps back. This is implemented as a looping `AnimationPlayer` track on the sprite's `position.x` with a randomized wait timer. The glitch is subtle enough that players who are not actively hunting will miss it, but players who have spotted something "wrong" will lock onto it.
+>
+> Only available in Endless Mode Day 21+. The dossier reads: *"No known appearance. No known name. Find them."*
+
+---
+
+### 15.3 Target Selection Logic
+
+```gdscript
+# target_roster.gd (singleton)
+# Maps contract tier to the valid target index range
+const TIER_RANGES = {
+    "A":  [1,  15],
+    "B":  [16, 30],
+    "C":  [31, 45],
+    "C+": [46, 50],
+}
+
+# Returns a random target index for the given tier, excluding recently used targets
+func get_target_for_tier(tier: String, recently_used: Array) -> int:
+    var range = TIER_RANGES[tier]
+    var candidates = range(range[0], range[1] + 1).filter(
+        func(i): return not recently_used.has(i)
+    )
+    return candidates[randi() % candidates.size()]
+```
+
+- `recently_used` is a rolling window of the last 5 target indices, preventing the same target from appearing in consecutive contracts.
+- On a fresh run, `recently_used` is empty — any tier-appropriate target may appear.
+- The selected index maps directly to the pre-generated asset filename: `"target_%02d_%s.png" % [index, codename.to_lower()]`.
+
+---
+
+## 16. Business Model & Monetization
+
+### 16.1 Core Philosophy
+
+*Scope It Out* is a **premium, standalone experience**. The game is designed around an intricate, balanced roguelite economy, and its integrity relies on the player earning every dollar in-game. No real-world money can interact with in-game systems in any way.
+
+### 16.2 Price Point
+
+| Platform | Price | Notes |
+|---|---|---|
+| Steam (PC) | $7.99 USD | One-time purchase |
+| iOS App Store | $7.99 USD | One-time purchase |
+| Google Play | $7.99 USD | One-time purchase |
+
+All platforms are priced identically. There are no regional "mobile discount" tiers — the mobile version is the same game.
+
+### 16.3 Zero Microtransactions
+
+- There are **no in-app purchases (IAP)** of any kind.
+- There are **no premium currencies**.
+- There are **no "time-savers," "starter packs," or "boosts."**
+- **Blood Money cannot be purchased with real-world money** under any circumstances. It is earned exclusively through in-game play.
+- This is a hard design constraint, not a preference. Any future feature proposal that introduces IAP is out of scope.
+
+### 16.4 No Advertisements
+
+- There are **no interstitial ads**, banner ads, or video ads of any kind.
+- There are **no "watch an ad to revive" or "watch an ad for bonus cash" mechanics.**
+- The gameplay loop must remain unbroken to maintain tension and immersion. An ad break between a failed shot and the aftermath screen would destroy the experience.
+
+### 16.5 Platform Parity
+
+The mobile and tablet versions are **not "lite" versions**. They contain:
+- The exact same content (all 50 targets, all 5 biomes, all 40 upgrades, all 6 retirement tiers).
+- The exact same progression systems (Roguelite Run, Endless Mode, Standard Mode, Hideout).
+- The exact same engine logic — no features are disabled or simplified for mobile.
+
+The only differences between platforms are input method and HUD layout (see Section 7).
+
+### 16.6 Future Revenue — Premium Expansions
+
+If the game is commercially successful, future monetization will be handled exclusively via **substantial, premium paid expansions**. These are not DLC "packs" — each expansion adds a meaningful new layer to the game.
+
+**Expansion model example:**
+
+> **"The Cyberpunk Syndicate" — $2.99**
+> - 3 new biomes: Neon Arcade, Corporate Tower, Underground Rave
+> - 10 new Black Market upgrades (2 per category)
+> - Tier 3 API target generation unlocked by default (no Blood Money cost)
+> - 15 new targets added to the roster (Tier B–C+, cyberpunk visual theme)
+> - New Retirement Tier 7: "The Digital Ghost" (requires Endless Mode Day 30+)
+
+Expansions are priced to reflect their content volume. No expansion will be priced above $4.99. No cosmetic-only DLC will be released.
+
+---
+
+## 17. Black Market Shop Tooltips
+
+### 17.1 Color-Coded Economy Communication
+
+The Black Market uses a **two-color tooltip system** to communicate the economy to the player instantly, without any tutorial character or explanatory text. The colors map directly to the two halves of the payout formula:
+
+```
+Contract Payout = Base Cash × Total Multiplier
+                  ──────────   ────────────────
+                  GREEN        RED
+```
+
+| Upgrade Category | Tooltip Color | Hex | Meaning |
+|---|---|---|---|
+| Category B (Economy / War Chest) | Bright Green | `#00FF88` | Adds to `+Base Cash` |
+| Category A (Scaling Multipliers) | Bright Red | `#FF4444` | Multiplies the total |
+| Category C (Conditional Spikes) | Bright Red | `#FF4444` | Multiplies the total (conditionally) |
+| Category D (Rule Breakers) | Bright Red | `#FF4444` | Multiplies the total (with trade-off) |
+
+**Design rationale:** Gamers universally associate green with "gain" and red with "multiply/danger." A player who has never read the GDD will instinctively understand that they need to combine the green numbers with the red numbers to maximize their payout.
+
+### 17.2 Tooltip Anatomy
+
+Each upgrade card in the Black Market displays:
+
+```
+┌─────────────────────────────────────────┐
+│  [CATEGORY BADGE]   Upgrade Name        │
+│                                         │
+│  Effect description in plain language.  │
+│  The key value is color-coded:          │
+│                                         │
+│  [GREEN: +Base Cash] or [RED: ×N mult]  │
+│                                         │
+│  Cost: $XXX          [BUY]              │
+└─────────────────────────────────────────┘
+```
+
+**Example — Category B (green):**
+> **[ECONOMY]** Offshore Account
+> Earn **[+10% interest]** on banked cash at the end of every round.
+> Cost: $300 `[BUY]`
+> *(The "+10% interest" text is rendered in `#00FF88`)*
+
+**Example — Category A (red):**
+> **[MULTIPLIER]** The Metronome
+> **[+0.2× multiplier]** for every consecutive shot landed without missing. Resets on miss.
+> Cost: $400 `[BUY]`
+> *(The "+0.2× multiplier" text is rendered in `#FF4444`)*
+
+### 17.3 Implementation Notes
+
+Tooltips are rendered using Godot's `RichTextLabel` with BBCode enabled. The color tags are applied programmatically based on the upgrade's category:
+
+```gdscript
+# upgrade_card.gd
+func _get_colored_effect_text(upgrade: UpgradeData) -> String:
+    var color = "#00FF88" if upgrade.category == "B" else "#FF4444"
+    return upgrade.effect_plain.replace(
+        upgrade.effect_highlight,
+        "[color=%s]%s[/color]" % [color, upgrade.effect_highlight]
+    )
+```
+
+- `effect_plain` is the full effect string (e.g., `"+0.2× multiplier for every consecutive shot"`).
+- `effect_highlight` is the specific value substring to colorize (e.g., `"+0.2× multiplier"`).
+- This keeps all tooltip text in data (`UpgradeData` resource), not hardcoded in UI scripts.
+- Category D upgrades additionally display a **warning line** in `#FF8800` (orange): *"WARNING: [trade-off description]"* to ensure the player understands the cost before buying.
+
+### 17.4 First-Visit Behavior
+
+On the player's **first visit** to the Black Market (Day 1 only), the shop opens with a single one-time UI hint:
+
+> *"Green = more cash. Red = bigger multiplier. Combine them."*
+
+This hint is displayed as a small text banner above the upgrade grid for 4 seconds, then fades out permanently. It never appears again. No character speaks it. No tutorial screen interrupts the flow.
+
+---
+
+*GDD maintained by the development team. Do not delete sections — update or annotate with version notes.*
