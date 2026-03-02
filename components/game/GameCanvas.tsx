@@ -114,7 +114,11 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   }, []);
   const npcsRef = useRef<NPC[]>(initialNpcs);
 
-  const cameraRef = useRef<Camera>(createCamera());
+  const cameraRef = useRef<Camera>({
+    x: layout.worldWidth / 2 - INTERNAL_WIDTH / 2,
+    y: layout.worldHeight / 2 - INTERNAL_HEIGHT / 2,
+    zoom: 1,
+  });
   const scopeRef = useRef<ScopeState>(createScopeState(
     layout.worldWidth / 2 - INTERNAL_WIDTH / 2,
     layout.worldHeight / 2 - INTERNAL_HEIGHT / 2
@@ -126,7 +130,11 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   const [, setRenderTick] = useState(0);
   const lastRenderTime = useRef(0);
 
-  const [camera, setCamera] = useState<Camera>(cameraRef.current);
+  const [camera, setCamera] = useState<Camera>(() => ({
+    x: layout.worldWidth / 2 - INTERNAL_WIDTH / 2,
+    y: layout.worldHeight / 2 - INTERNAL_HEIGHT / 2,
+    zoom: 1,
+  }));
   const [scopeState, setScopeState] = useState<ScopeState>(scopeRef.current);
   const [splatDecals, setSplatDecals] = useState<SplatDecal[]>([]);
   const [screenShake, setScreenShake] = useState<ScreenShake>(shakeRef.current);

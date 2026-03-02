@@ -17,6 +17,13 @@ export interface PathSegment {
   to: string;
 }
 
+export interface RoadArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface LevelLayout {
   worldWidth: number;
   worldHeight: number;
@@ -24,6 +31,7 @@ export interface LevelLayout {
   groundTiles: string[];
   buildings: PropPlacement[];
   props: PropPlacement[];
+  roads: RoadArea[];
   pathNodes: PathNode[];
   pathSegments: PathSegment[];
   crowdDensity: number;
@@ -75,72 +83,184 @@ export function getRandomPathRoute(layout: LevelLayout, steps: number): PathNode
   return route;
 }
 
-export const CITY_BLOCK_LAYOUT: LevelLayout = {
-  worldWidth: 960,
-  worldHeight: 540,
-  tileSize: 96,
-  groundTiles: ['sidewalk', 'road'],
-  buildings: [
-    { assetKey: 'building-apartment-01', x: 0, y: 0, width: 384, height: 384 },
-    { assetKey: 'building-office-01', x: 576, y: 0, width: 384, height: 384 },
-    { assetKey: 'building-shop-01', x: 0, y: 384, width: 384, height: 156 },
-  ],
-  props: [
-    { assetKey: 'prop-car-01', x: 395, y: 140, width: 48, height: 80 },
-    { assetKey: 'prop-car-02', x: 395, y: 430, width: 48, height: 80 },
-    { assetKey: 'prop-tree', x: 380, y: 60, width: 48, height: 64 },
-    { assetKey: 'prop-tree', x: 560, y: 60, width: 48, height: 64 },
-    { assetKey: 'prop-tree', x: 380, y: 280, width: 48, height: 64 },
-    { assetKey: 'prop-tree', x: 560, y: 280, width: 48, height: 64 },
-    { assetKey: 'prop-tree', x: 620, y: 390, width: 48, height: 64 },
-    { assetKey: 'prop-tree', x: 780, y: 390, width: 48, height: 64 },
-  ],
-  pathNodes: [
-    { id: 'road-top-l', x: 420, y: 40 },
-    { id: 'road-mid-l', x: 420, y: 200 },
-    { id: 'road-low-l', x: 420, y: 370 },
-    { id: 'road-bot-l', x: 420, y: 500 },
+export function isRoadTile(layout: LevelLayout, tileX: number, tileY: number): boolean {
+  const ts = layout.tileSize;
+  const tx = tileX * ts;
+  const ty = tileY * ts;
+  for (const road of layout.roads) {
+    if (tx + ts > road.x && tx < road.x + road.width &&
+        ty + ts > road.y && ty < road.y + road.height) {
+      return true;
+    }
+  }
+  return false;
+}
 
-    { id: 'road-top-r', x: 555, y: 40 },
-    { id: 'road-mid-r', x: 555, y: 200 },
-    { id: 'road-low-r', x: 555, y: 370 },
-    { id: 'road-bot-r', x: 555, y: 500 },
+function generateCityGrid(): LevelLayout {
+  const TILE = 96;
+  const BLOCK_W = 384;
+  const BLOCK_H = 384;
+  const ROAD_W = 192;
 
-    { id: 'sw-bot-mid', x: 480, y: 500 },
-    { id: 'sw-bot-e1', x: 650, y: 420 },
-    { id: 'sw-bot-e2', x: 800, y: 420 },
-    { id: 'sw-bot-e3', x: 920, y: 420 },
-    { id: 'sw-bot-e4', x: 650, y: 500 },
-    { id: 'sw-bot-e5', x: 800, y: 500 },
-    { id: 'sw-bot-e6', x: 920, y: 500 },
-  ],
-  pathSegments: [
-    { from: 'road-top-l', to: 'road-mid-l' },
-    { from: 'road-mid-l', to: 'road-low-l' },
-    { from: 'road-low-l', to: 'road-bot-l' },
+  const COLS = 4;
+  const ROWS = 3;
 
-    { from: 'road-top-r', to: 'road-mid-r' },
-    { from: 'road-mid-r', to: 'road-low-r' },
-    { from: 'road-low-r', to: 'road-bot-r' },
+  const worldWidth = COLS * BLOCK_W + (COLS + 1) * ROAD_W;
+  const worldHeight = ROWS * BLOCK_H + (ROWS + 1) * ROAD_W;
 
-    { from: 'road-top-l', to: 'road-top-r' },
-    { from: 'road-mid-l', to: 'road-mid-r' },
-    { from: 'road-low-l', to: 'road-low-r' },
-    { from: 'road-bot-l', to: 'road-bot-r' },
+  const roads: RoadArea[] = [];
 
-    { from: 'road-bot-l', to: 'sw-bot-mid' },
-    { from: 'road-bot-r', to: 'sw-bot-mid' },
-    { from: 'road-bot-r', to: 'sw-bot-e1' },
+  for (let c = 0; c <= COLS; c++) {
+    const rx = c * (BLOCK_W + ROAD_W);
+    roads.push({ x: rx, y: 0, width: ROAD_W, height: worldHeight });
+  }
+  for (let r = 0; r <= ROWS; r++) {
+    const ry = r * (BLOCK_H + ROAD_W);
+    roads.push({ x: 0, y: ry, width: worldWidth, height: ROAD_W });
+  }
 
-    { from: 'sw-bot-e1', to: 'sw-bot-e2' },
-    { from: 'sw-bot-e2', to: 'sw-bot-e3' },
-    { from: 'sw-bot-e1', to: 'sw-bot-e4' },
-    { from: 'sw-bot-e2', to: 'sw-bot-e5' },
-    { from: 'sw-bot-e3', to: 'sw-bot-e6' },
-    { from: 'sw-bot-e4', to: 'sw-bot-e5' },
-    { from: 'sw-bot-e5', to: 'sw-bot-e6' },
-  ],
-  crowdDensity: 25,
-  targetSpriteIndex: 0,
-  decoySpriteIndices: [0, 1],
-};
+  const buildingAssets = [
+    'building-apartment-01',
+    'building-office-01',
+    'building-shop-01',
+  ];
+
+  const buildings: PropPlacement[] = [];
+  const props: PropPlacement[] = [];
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const bx = ROAD_W + c * (BLOCK_W + ROAD_W);
+      const by = ROAD_W + r * (BLOCK_H + ROAD_W);
+
+      const assetKey = buildingAssets[(r * COLS + c) % buildingAssets.length];
+      buildings.push({
+        assetKey,
+        x: bx,
+        y: by,
+        width: BLOCK_W,
+        height: BLOCK_H,
+      });
+
+      props.push({ assetKey: 'prop-tree', x: bx - 56, y: by + 40, width: 48, height: 64 });
+      props.push({ assetKey: 'prop-tree', x: bx - 56, y: by + BLOCK_H - 100, width: 48, height: 64 });
+      props.push({ assetKey: 'prop-tree', x: bx + BLOCK_W + 8, y: by + 40, width: 48, height: 64 });
+      props.push({ assetKey: 'prop-tree', x: bx + BLOCK_W + 8, y: by + BLOCK_H - 100, width: 48, height: 64 });
+    }
+  }
+
+  for (let r = 0; r <= ROWS; r++) {
+    for (let c = 0; c <= COLS; c++) {
+      const ix = c * (BLOCK_W + ROAD_W) + ROAD_W / 2;
+      const iy = r * (BLOCK_H + ROAD_W) + ROAD_W / 2;
+
+      if (c < COLS && (r + c) % 2 === 0) {
+        props.push({
+          assetKey: (r + c) % 3 === 0 ? 'prop-car-01' : 'prop-car-02',
+          x: ix + 30,
+          y: iy + 20,
+          width: 48,
+          height: 80,
+        });
+      }
+    }
+  }
+
+  const pathNodes: PathNode[] = [];
+  const pathSegments: PathSegment[] = [];
+
+  const nodeGrid: string[][] = [];
+
+  const vRoadCount = COLS + 1;
+  const hRoadCount = ROWS + 1;
+
+  for (let vr = 0; vr < vRoadCount; vr++) {
+    const roadCenterX = vr * (BLOCK_W + ROAD_W) + ROAD_W / 2;
+    const leftX = roadCenterX - 40;
+    const rightX = roadCenterX + 40;
+
+    const row: string[] = [];
+
+    for (let hr = 0; hr < hRoadCount; hr++) {
+      const roadCenterY = hr * (BLOCK_H + ROAD_W) + ROAD_W / 2;
+      const topY = roadCenterY - 40;
+      const botY = roadCenterY + 40;
+
+      const prefix = `v${vr}-h${hr}`;
+      const tlId = `${prefix}-tl`;
+      const trId = `${prefix}-tr`;
+      const blId = `${prefix}-bl`;
+      const brId = `${prefix}-br`;
+
+      pathNodes.push({ id: tlId, x: leftX, y: topY });
+      pathNodes.push({ id: trId, x: rightX, y: topY });
+      pathNodes.push({ id: blId, x: leftX, y: botY });
+      pathNodes.push({ id: brId, x: rightX, y: botY });
+
+      pathSegments.push({ from: tlId, to: trId });
+      pathSegments.push({ from: blId, to: brId });
+      pathSegments.push({ from: tlId, to: blId });
+      pathSegments.push({ from: trId, to: brId });
+
+      row.push(prefix);
+    }
+    nodeGrid.push(row);
+  }
+
+  for (let vr = 0; vr < vRoadCount; vr++) {
+    for (let hr = 0; hr < hRoadCount; hr++) {
+      const prefix = nodeGrid[vr][hr];
+
+      if (hr < hRoadCount - 1) {
+        const nextPrefix = nodeGrid[vr][hr + 1];
+        const midY = (hr + 1) * (BLOCK_H + ROAD_W) - BLOCK_H / 2;
+        const roadCenterX = vr * (BLOCK_W + ROAD_W) + ROAD_W / 2;
+
+        const midLId = `${prefix}-ml`;
+        const midRId = `${prefix}-mr`;
+        pathNodes.push({ id: midLId, x: roadCenterX - 40, y: midY });
+        pathNodes.push({ id: midRId, x: roadCenterX + 40, y: midY });
+
+        pathSegments.push({ from: `${prefix}-bl`, to: midLId });
+        pathSegments.push({ from: `${prefix}-br`, to: midRId });
+        pathSegments.push({ from: midLId, to: `${nextPrefix}-tl` });
+        pathSegments.push({ from: midRId, to: `${nextPrefix}-tr` });
+        pathSegments.push({ from: midLId, to: midRId });
+      }
+
+      if (vr < vRoadCount - 1) {
+        const nextPrefix = nodeGrid[vr + 1][hr];
+        const midX = (vr + 1) * (BLOCK_W + ROAD_W) - BLOCK_W / 2;
+        const roadCenterY = hr * (BLOCK_H + ROAD_W) + ROAD_W / 2;
+
+        const midTId = `${prefix}-mt`;
+        const midBId = `${prefix}-mb`;
+        pathNodes.push({ id: midTId, x: midX, y: roadCenterY - 40 });
+        pathNodes.push({ id: midBId, x: midX, y: roadCenterY + 40 });
+
+        pathSegments.push({ from: `${prefix}-tr`, to: midTId });
+        pathSegments.push({ from: `${prefix}-br`, to: midBId });
+        pathSegments.push({ from: midTId, to: `${nextPrefix}-tl` });
+        pathSegments.push({ from: midBId, to: `${nextPrefix}-bl` });
+        pathSegments.push({ from: midTId, to: midBId });
+      }
+    }
+  }
+
+  return {
+    worldWidth,
+    worldHeight,
+    tileSize: TILE,
+    groundTiles: ['sidewalk', 'road'],
+    buildings,
+    props,
+    roads,
+    pathNodes,
+    pathSegments,
+    crowdDensity: 60,
+    targetSpriteIndex: 0,
+    decoySpriteIndices: [0, 1],
+  };
+}
+
+export const CITY_BLOCK_LAYOUT: LevelLayout = generateCityGrid();

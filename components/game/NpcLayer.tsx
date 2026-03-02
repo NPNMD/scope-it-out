@@ -10,7 +10,7 @@ import {
   Paint,
 } from '@shopify/react-native-skia';
 import { NPC } from '@/engine/npcManager';
-import { Camera } from '@/engine/camera';
+import { Camera, INTERNAL_WIDTH, INTERNAL_HEIGHT } from '@/engine/camera';
 import {
   getAnimationFrame,
   parseSpriteSheet,
@@ -88,7 +88,7 @@ function NpcSprite({
   );
 }
 
-export function NpcLayer({ npcs, crowdImages, targetImages }: NpcLayerProps) {
+export function NpcLayer({ npcs, crowdImages, targetImages, camera }: NpcLayerProps) {
   const crowdKey = crowdImages.map(img => img ? 1 : 0).join('');
   const spriteSheets = useMemo(() => {
     return crowdImages.map(img => img ? parseSpriteSheet(img) : null);
@@ -99,9 +99,17 @@ export function NpcLayer({ npcs, crowdImages, targetImages }: NpcLayerProps) {
     return targetImages.map(img => img ? parseSpriteSheet(img) : null);
   }, [targetKey]);
 
+  const cullMargin = 200;
+  const viewLeft = camera.x - cullMargin;
+  const viewRight = camera.x + INTERNAL_WIDTH + cullMargin;
+  const viewTop = camera.y - cullMargin;
+  const viewBottom = camera.y + INTERNAL_HEIGHT + cullMargin;
+
   const npcElements: React.ReactElement[] = [];
 
   for (const npc of npcs) {
+    if (npc.x < viewLeft || npc.x > viewRight || npc.y < viewTop || npc.y > viewBottom) continue;
+
     let sheet: SpriteSheet | null = null;
 
     if (npc.isTarget) {
