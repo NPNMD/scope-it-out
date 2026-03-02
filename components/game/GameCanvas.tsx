@@ -21,7 +21,7 @@ import { getCrowdAssets, getTargetAssets, getEnvAsset, CROWD_COUNT } from '@/eng
 import { CITY_BLOCK_LAYOUT } from '@/engine/levelLayout';
 import { ScopeState, createScopeState, updateScopePhysics, toggleZoom as toggleScopeZoom } from '@/engine/scopePhysics';
 import { detectHit } from '@/engine/hitDetection';
-import { SplatDecal, ScreenShake, processHitEffect, updateScreenShake } from '@/components/game/SplatEffect';
+import { SplatDecal, ScreenShake, processHitEffect, updateScreenShake, updateSplats } from '@/components/game/SplatEffect';
 import { useInput } from '@/contexts/InputContext';
 import { useGameState } from '@/contexts/GameStateContext';
 import { GameColors } from '@/constants/colors';
@@ -190,6 +190,8 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
         triggerScatter(npcsRef.current, crosshairWorld, 100);
       }
     }
+
+    splatsRef.current = updateSplats(splatsRef.current, dt);
 
     if (shakeRef.current.active) {
       shakeRef.current = updateScreenShake(shakeRef.current, dt);

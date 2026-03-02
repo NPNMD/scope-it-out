@@ -5,6 +5,10 @@ import { NPC, Vec2 } from '@/engine/npcManager';
 import { HitResult } from '@/engine/hitDetection';
 import * as Haptics from 'expo-haptics';
 
+export const SPLAT_LINGER = 1.0;
+export const SPLAT_FADE_DURATION = 1.5;
+export const SPLAT_TOTAL_LIFE = SPLAT_LINGER + SPLAT_FADE_DURATION;
+
 export interface SplatDecal {
   id: string;
   worldX: number;
@@ -14,6 +18,7 @@ export interface SplatDecal {
   opacity: number;
   scale: number;
   rotation: number;
+  age: number;
 }
 
 export interface ScreenShake {
@@ -71,7 +76,21 @@ export function createSplatDecal(worldPos: Vec2, isColor: boolean): SplatDecal {
     opacity: 1,
     scale: 0.8 + Math.random() * 0.4,
     rotation: Math.random() * Math.PI * 2,
+    age: 0,
   };
+}
+
+export function updateSplats(splats: SplatDecal[], dt: number): SplatDecal[] {
+  const alive: SplatDecal[] = [];
+  for (const s of splats) {
+    s.age += dt;
+    if (s.age >= SPLAT_TOTAL_LIFE) continue;
+    if (s.age > SPLAT_LINGER) {
+      s.opacity = Math.max(0, 1 - (s.age - SPLAT_LINGER) / SPLAT_FADE_DURATION);
+    }
+    alive.push(s);
+  }
+  return alive;
 }
 
 export function processHitEffect(
