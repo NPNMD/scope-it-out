@@ -1,0 +1,103 @@
+import React, { useMemo } from 'react';
+import {
+  Group,
+  Image,
+  rect,
+  SkImage,
+  FilterMode,
+  MipmapMode,
+  ColorMatrix,
+  Paint,
+} from '@shopify/react-native-skia';
+import { NPC } from '@/engine/npcManager';
+import { Camera } from '@/engine/camera';
+import {
+  getAnimationFrame,
+  parseSpriteSheet,
+  RENDERED_SIZE,
+  SPRITE_SIZE,
+  SpriteSheet,
+} from '@/engine/spriteSheet';
+
+const GRAYSCALE_MATRIX = [
+  0.299, 0.587, 0.114, 0, 0,
+  0.299, 0.587, 0.114, 0, 0,
+  0.299, 0.587, 0.114, 0, 0,
+  0, 0, 0, 1, 0,
+];
+
+interface NpcLayerProps {
+  npcs: NPC[];
+  crowdImages: (SkImage | null)[];
+  targetImages: (SkImage | null)[];
+  camera: Camera;
+}
+
+function NpcSprite({
+  npc,
+  sheet,
+}: {
+  npc: NPC;
+  sheet: SpriteSheet;
+}) {
+  const anim = sheet.animations[npc.direction];
+  const frame = getAnimationFrame(anim, npc.animTime);
+
+  const drawX = npc.x - RENDERED_SIZE / 2;
+  const drawY = npc.y - RENDERED_SIZE;
+
+  const scaleX = RENDERED_SIZE / SPRITE_SIZE;
+  const scaleY = RENDERED_SIZE / SPRITE_SIZE;
+
+  const clipRect = rect(drawX, drawY, RENDERED_SIZE, RENDERED_SIZE);
+
+  const imgX = drawX - frame.srcRect.x * scaleX;
+  const imgY = drawY - frame.srcRect.y * scaleY;
+  const imgW = sheet.image.width() * scaleX;
+  const imgH = sheet.image.height() * scaleY;
+
+  return (
+    <Group clip={clipRect}>
+      <Image
+        image={sheet.image}
+        x={imgX}
+        y={imgY}
+        width={imgW}
+        height={imgH}
+        sampling={{ filter: FilterMode.Nearest, mipmap: MipmapMode.None }}
+      >
+        {npc.isGrayscale && <ColorMatrix matrix={GRAYSCALE_MATRIX} />}
+      </Image>
+    </Group>
+  );
+}
+
+export function NpcLayer({ npcs, crowdImages, targetImages }: NpcLayerProps) {
+  const spriteSheets = useMemo(() => {
+    return crowdImages.map(img => img ? parseSpriteSheet(img) : null);
+  }, [crowdImages]);
+
+  const targetSheets = useMemo(() => {
+    return targetImages.map(img => img ? parseSpriteSheet(img) : null);
+  }, [targetImages]);
+
+  const npcElements: React.ReactElement[] = [];
+
+  for (const npc of npcs) {
+    let sheet: SpriteSheet | null = null;
+
+    if (npc.isTarget) {
+      sheet = targetSheets[npc.spriteSheetIndex] || null;
+    } else {
+      sheet = spriteSheets[npc.spriteSheetIndex] || null;
+    }
+
+    if (!sheet) continue;
+
+    npcElements.push(
+      <NpcSprite key={npc.id} npc={npc} sheet={sheet} />
+    );
+  }
+
+  return <Group>{npcElements}</Group>;
+}

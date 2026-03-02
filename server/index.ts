@@ -160,6 +160,29 @@ function serveLandingPage({
   res.status(200).send(html);
 }
 
+function serveCanvasKit(app: express.Application) {
+  const canvaskitDir = path.resolve(
+    process.cwd(),
+    "node_modules",
+    "canvaskit-wasm",
+    "bin",
+    "full"
+  );
+  app.get("/canvaskit/:fileName", (req: Request, res: Response) => {
+    const fileName = req.params.fileName;
+    const filePath = path.join(canvaskitDir, fileName);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).send("Not found");
+    }
+    if (fileName.endsWith(".wasm")) {
+      res.setHeader("Content-Type", "application/wasm");
+    } else if (fileName.endsWith(".js")) {
+      res.setHeader("Content-Type", "application/javascript");
+    }
+    res.sendFile(filePath);
+  });
+}
+
 function configureExpoAndLanding(app: express.Application) {
   const templatePath = path.resolve(
     process.cwd(),
@@ -230,6 +253,7 @@ function setupErrorHandler(app: express.Application) {
   setupBodyParsing(app);
   setupRequestLogging(app);
 
+  serveCanvasKit(app);
   configureExpoAndLanding(app);
 
   const server = await registerRoutes(app);
