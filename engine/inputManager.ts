@@ -70,3 +70,22 @@ export const KEY_BINDINGS: Record<string, InputAction> = {
   z: 'zoomToggle',
   Z: 'zoomToggle',
 };
+
+export type PanDirection = 'up' | 'down' | 'left' | 'right';
+
+export const PAN_KEY_BINDINGS: Record<string, PanDirection> = {
+  w: 'up',
+  W: 'up',
+  a: 'left',
+  A: 'left',
+  s: 'down',
+  S: 'down',
+  d: 'right',
+  D: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+};
+
+export const PAN_SPEED = 3.5;

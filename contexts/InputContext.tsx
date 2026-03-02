@@ -18,6 +18,9 @@ import {
   setFiring,
   toggleZoom,
   KEY_BINDINGS,
+  PAN_KEY_BINDINGS,
+  PAN_SPEED,
+  PanDirection,
 } from '@/engine/inputManager';
 
 interface InputContextValue {
@@ -39,6 +42,7 @@ export function InputProvider({ children }: { children: ReactNode }) {
   const [inputState, setInputState] = useState<InputState>(createInputState());
   const lastGestureDelta = useRef({ x: 0, y: 0 });
   const accumulatedPan = useRef({ x: 0, y: 0 });
+  const heldDirections = useRef<Set<PanDirection>>(new Set());
 
   const updateState = useCallback((updater: (s: InputState) => InputState) => {
     stateRef.current = updater(stateRef.current);
@@ -92,6 +96,13 @@ export function InputProvider({ children }: { children: ReactNode }) {
   }, [updateState]);
 
   const consumePanDelta = useCallback(() => {
+    const dirs = heldDirections.current;
+    if (dirs.size > 0) {
+      if (dirs.has('up')) accumulatedPan.current.y -= PAN_SPEED;
+      if (dirs.has('down')) accumulatedPan.current.y += PAN_SPEED;
+      if (dirs.has('left')) accumulatedPan.current.x -= PAN_SPEED;
+      if (dirs.has('right')) accumulatedPan.current.x += PAN_SPEED;
+    }
     const dx = accumulatedPan.current.x * stateRef.current.sensitivity;
     const dy = accumulatedPan.current.y * stateRef.current.sensitivity;
     accumulatedPan.current = { x: 0, y: 0 };
@@ -111,6 +122,12 @@ export function InputProvider({ children }: { children: ReactNode }) {
     if (Platform.OS !== 'web') return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      const panDir = PAN_KEY_BINDINGS[e.key];
+      if (panDir) {
+        e.preventDefault();
+        heldDirections.current.add(panDir);
+        return;
+      }
       const action = KEY_BINDINGS[e.key];
       if (action === 'breathHold') {
         if (!e.repeat) {
@@ -124,10 +141,19 @@ export function InputProvider({ children }: { children: ReactNode }) {
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
+      const panDir = PAN_KEY_BINDINGS[e.key];
+      if (panDir) {
+        heldDirections.current.delete(panDir);
+        return;
+      }
       const action = KEY_BINDINGS[e.key];
       if (action === 'breathHold') {
         updateState((s) => setBreathHold(s, false));
       }
+    };
+
+    const handleBlur = () => {
+      heldDirections.current.clear();
     };
 
     const handleMouseDown = (e: MouseEvent) => {
@@ -152,6 +178,7 @@ export function InputProvider({ children }: { children: ReactNode }) {
     window.addEventListener('mousedown', handleMouseDown);
     window.addEventListener('mouseup', handleMouseUp);
     window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('blur', handleBlur);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
@@ -159,6 +186,7 @@ export function InputProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('mouseup', handleMouseUp);
       window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('blur', handleBlur);
     };
   }, [updateState]);
 

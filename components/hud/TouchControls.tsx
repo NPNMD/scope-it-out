@@ -8,7 +8,7 @@ function WebKeyHints() {
   return (
     <View style={styles.webHintsContainer}>
       <View style={styles.hintRow}>
-        <Text style={styles.hintKey}>Mouse</Text>
+        <Text style={styles.hintKey}>WASD</Text>
         <Text style={styles.hintLabel}>Pan</Text>
       </View>
       <View style={styles.hintRow}>
