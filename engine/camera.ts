@@ -23,10 +23,10 @@ export function clampCamera(
   const viewW = INTERNAL_WIDTH / camera.zoom;
   const viewH = INTERNAL_HEIGHT / camera.zoom;
 
-  const minX = 0;
-  const minY = 0;
-  const maxX = Math.max(0, worldBounds.width - viewW);
-  const maxY = Math.max(0, worldBounds.height - viewH);
+  const minX = -(viewW / 2);
+  const minY = -(viewH / 2);
+  const maxX = worldBounds.width - viewW / 2;
+  const maxY = worldBounds.height - viewH / 2;
 
   return {
     x: Math.max(minX, Math.min(maxX, camera.x)),

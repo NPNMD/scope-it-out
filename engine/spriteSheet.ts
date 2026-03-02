@@ -4,7 +4,8 @@ export const SPRITE_SIZE = 32;
 export const SPRITE_SCALE = 3;
 export const RENDERED_SIZE = SPRITE_SIZE * SPRITE_SCALE;
 
-export const ANIM_FPS = 8;
+export const ANIM_FPS = 6;
+export const WALK_FRAME_COUNT = 3;
 
 export enum Direction {
   Down = 0,
@@ -48,12 +49,14 @@ export function parseSpriteSheet(image: SkImage): SpriteSheet {
     [Direction.Up]: { srcRect: rect(0, 0, SPRITE_SIZE, SPRITE_SIZE) },
   };
 
+  const walkCols = Math.min(cols, WALK_FRAME_COUNT);
+
   if (rows >= 4) {
     const directions = [Direction.Down, Direction.Left, Direction.Right, Direction.Up];
     for (let row = 0; row < Math.min(rows, 4); row++) {
       const dir = directions[row];
       const frames: SpriteFrame[] = [];
-      for (let col = 0; col < cols; col++) {
+      for (let col = 0; col < walkCols; col++) {
         frames.push({
           srcRect: rect(col * SPRITE_SIZE, row * SPRITE_SIZE, SPRITE_SIZE, SPRITE_SIZE),
         });
@@ -64,7 +67,7 @@ export function parseSpriteSheet(image: SkImage): SpriteSheet {
   } else {
     const frames: SpriteFrame[] = [];
     for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
+      for (let col = 0; col < walkCols; col++) {
         frames.push({
           srcRect: rect(col * SPRITE_SIZE, row * SPRITE_SIZE, SPRITE_SIZE, SPRITE_SIZE),
         });
@@ -86,6 +89,14 @@ export function getAnimationFrame(
   if (anim.frameCount === 0) {
     return { srcRect: rect(0, 0, SPRITE_SIZE, SPRITE_SIZE) };
   }
-  const frameIndex = Math.floor(elapsedTime * ANIM_FPS) % anim.frameCount;
+  if (anim.frameCount <= 2) {
+    const frameIndex = Math.floor(elapsedTime * ANIM_FPS) % anim.frameCount;
+    return anim.frames[frameIndex];
+  }
+  const pingPongLength = (anim.frameCount - 1) * 2;
+  const rawIndex = Math.floor(elapsedTime * ANIM_FPS) % pingPongLength;
+  const frameIndex = rawIndex < anim.frameCount
+    ? rawIndex
+    : pingPongLength - rawIndex;
   return anim.frames[frameIndex];
 }
