@@ -11,22 +11,26 @@ import { ScopeState } from '@/engine/scopePhysics';
 let SkiaGameScreen: React.ComponentType<any> | null = null;
 
 if (Platform.OS === 'web') {
-  const { WithSkiaWeb } = require('@shopify/react-native-skia/lib/module/web');
-  const domain = process.env.EXPO_PUBLIC_DOMAIN || 'localhost:5000';
-  const protocol = domain.includes('localhost') ? 'http' : 'https';
-  const wasmUrl = `${protocol}://${domain}/canvaskit/canvaskit.wasm`;
+  try {
+    const { WithSkiaWeb } = require('@shopify/react-native-skia/lib/module/web');
+    const domain = process.env.EXPO_PUBLIC_DOMAIN || 'localhost:5000';
+    const protocol = domain.includes('localhost') ? 'http' : 'https';
+    const wasmUrl = `${protocol}://${domain}/canvaskit/canvaskit.wasm`;
 
-  SkiaGameScreen = () => (
-    <WithSkiaWeb
-      getComponent={() => import('@/components/game/GameCanvas').then(m => ({ default: m.GameCanvas }))}
-      fallback={
-        <View style={styles.loading}>
-          <Text style={styles.loadingText}>Initializing engine...</Text>
-        </View>
-      }
-      opts={{ locateFile: (_file: string) => wasmUrl }}
-    />
-  );
+    SkiaGameScreen = () => (
+      <WithSkiaWeb
+        getComponent={() => import('@/components/game/GameCanvas').then(m => ({ default: m.GameCanvas }))}
+        fallback={
+          <View style={styles.loading}>
+            <Text style={styles.loadingText}>Initializing engine...</Text>
+          </View>
+        }
+        opts={{ locateFile: (_file: string) => wasmUrl }}
+      />
+    );
+  } catch (e) {
+    console.warn('Failed to initialize SkiaWeb:', e);
+  }
 }
 
 function BreathMeter({ scopeState }: { scopeState: ScopeState }) {
@@ -65,11 +69,20 @@ function GameHUDOverlay() {
 export default function GameScreen() {
   const { panResponder } = useInput();
 
-  if (Platform.OS === 'web' && SkiaGameScreen) {
+  if (Platform.OS === 'web') {
+    if (SkiaGameScreen) {
+      return (
+        <View style={styles.container}>
+          <SkiaGameScreen />
+          <GameHUDOverlay />
+        </View>
+      );
+    }
     return (
       <View style={styles.container}>
-        <SkiaGameScreen />
-        <GameHUDOverlay />
+        <View style={styles.loading}>
+          <Text style={styles.loadingText}>Failed to initialize game engine. Please refresh the page.</Text>
+        </View>
       </View>
     );
   }

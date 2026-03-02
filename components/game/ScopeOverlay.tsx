@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Group,
   Circle,
@@ -32,10 +32,13 @@ export function ScopeOverlay({ scopeState, canvasScale }: ScopeOverlayProps) {
   const crossX = centerX + scopeState.swayX;
   const crossY = centerY + scopeState.swayY;
 
-  const vignettePath = Skia.Path.Make();
-  vignettePath.addRect(Skia.XYWHRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT));
-  vignettePath.addCircle(centerX, centerY, scopeRadius);
-  vignettePath.setFillType(FillType.EvenOdd);
+  const vignettePath = useMemo(() => {
+    const p = Skia.Path.Make();
+    p.addRect(Skia.XYWHRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT));
+    p.addCircle(centerX, centerY, scopeRadius);
+    p.setFillType(FillType.EvenOdd);
+    return p;
+  }, [scopeRadius, centerX, centerY]);
 
   return (
     <Group>

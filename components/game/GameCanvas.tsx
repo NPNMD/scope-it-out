@@ -211,9 +211,7 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
 
   const allImagesLoaded = sidewalkImg !== null && crowdImages.some(img => img !== null);
 
-  const sortedNpcs = useMemo(() => {
-    return [...npcsRef.current].sort((a, b) => a.zIndex - b.zIndex);
-  });
+  const sortedNpcs = [...npcsRef.current].sort((a, b) => a.zIndex - b.zIndex);
 
   const shakeOffsetX = screenShake.active ? screenShake.offsetX : 0;
   const shakeOffsetY = screenShake.active ? screenShake.offsetY : 0;
