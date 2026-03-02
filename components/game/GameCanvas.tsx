@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, useWindowDimensions, Platform, Text } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { View, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import {
   Canvas,
   useImage,
   Group,
   Rect,
-  Fill,
-  Circle,
-  Skia,
+  Image,
+  FilterMode,
+  MipmapMode,
+  ColorMatrix,
 } from '@shopify/react-native-skia';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGameLoop } from '@/engine/gameLoop';
@@ -36,29 +37,12 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
   const availableHeight = deviceHeight - topInset - bottomInset;
-  const { scale, offsetX, offsetY } = getCanvasScale(deviceWidth, availableHeight);
+  const { scale, offsetX } = getCanvasScale(deviceWidth, availableHeight);
 
   const canvasWidth = INTERNAL_WIDTH * scale;
   const canvasHeight = INTERNAL_HEIGHT * scale;
 
-  useEffect(() => {
-    console.log('GameCanvas mount - Skia available:', !!Skia);
-    console.log('GameCanvas dimensions:', { scale, canvasWidth, canvasHeight, offsetX, deviceWidth, availableHeight });
-    if (Platform.OS === 'web') {
-      setTimeout(() => {
-        const canvases = document.querySelectorAll('canvas');
-        console.log('Canvas elements found:', canvases.length);
-        canvases.forEach((c, i) => {
-          console.log(`Canvas ${i}: width=${c.width}, height=${c.height}, clientW=${c.clientWidth}, clientH=${c.clientHeight}`);
-          const gl = c.getContext('webgl2') || c.getContext('webgl');
-          console.log(`Canvas ${i}: WebGL available:`, !!gl);
-        });
-      }, 2000);
-    }
-  }, []);
-
   const layout = CITY_BLOCK_LAYOUT;
-
   const crowdAssets = getCrowdAssets();
   const targetAssets = getTargetAssets();
 
@@ -101,12 +85,6 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   const carImg2 = useImage(getEnvAsset('prop-car-02')!, onImgError);
   const treeImg = useImage(getEnvAsset('prop-tree')!, onImgError);
 
-  useEffect(() => {
-    const loaded = [sidewalkImg, roadImg, buildingApt, buildingOffice, buildingShop, carImg1, carImg2, treeImg];
-    const crowdLoaded = crowdImages.filter(Boolean).length;
-    console.log('Image load status - env:', loaded.filter(Boolean).length, '/ 8, crowd:', crowdLoaded, '/ 10');
-  }, [sidewalkImg, roadImg, buildingApt, buildingOffice, buildingShop, carImg1, carImg2, treeImg, ...crowdImages]);
-
   const envImages = useMemo(() => ({
     'tileset-sidewalk': sidewalkImg,
     'tileset-road': roadImg,
@@ -122,7 +100,7 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   const npcsRef = useRef<NPC[]>(
     spawnCrowd(layout.crowdDensity, CROWD_COUNT, layout.worldWidth, layout.worldHeight)
   );
-  const [renderTick, setRenderTick] = useState(0);
+  const [, setRenderTick] = useState(0);
 
   const update = useCallback((dt: number) => {
     for (const npc of npcsRef.current) {
@@ -133,8 +111,7 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
 
   useGameLoop(update, !isPaused);
 
-  const loadedCrowdCount = crowdImages.filter(img => img !== null).length;
-  const anyEnvLoaded = sidewalkImg !== null;
+  const allImagesLoaded = sidewalkImg !== null && crowdImages.some(img => img !== null);
 
   const sortedNpcs = [...npcsRef.current].sort((a, b) => a.zIndex - b.zIndex);
 
@@ -148,10 +125,30 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
           marginLeft: offsetX,
         }}
       >
-        <Rect x={0} y={0} width={canvasWidth} height={canvasHeight} color="#333344" />
-        <Circle cx={canvasWidth / 2} cy={canvasHeight / 2} r={50} color="#ff0000" />
-        <Rect x={10} y={10} width={100} height={50} color="#00ff00" />
-        <Rect x={canvasWidth - 110} y={canvasHeight - 60} width={100} height={50} color="#0000ff" />
+        <Rect x={0} y={0} width={canvasWidth} height={canvasHeight} color="#1a1a2e" />
+
+        {allImagesLoaded && (
+          <Group transform={[{ scale }]}>
+            <Group transform={[{ translateX: -camera.x }, { translateY: -camera.y }]}>
+              <EnvironmentRenderer
+                layout={layout}
+                images={envImages}
+                camera={camera}
+              />
+
+              <NpcLayer
+                npcs={sortedNpcs}
+                crowdImages={crowdImages}
+                targetImages={targetImagesList}
+                camera={camera}
+              />
+            </Group>
+          </Group>
+        )}
+
+        {!allImagesLoaded && (
+          <Rect x={canvasWidth / 2 - 60} y={canvasHeight / 2 - 10} width={120} height={20} color="#333355" />
+        )}
       </Canvas>
     </View>
   );
@@ -160,19 +157,5 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  loadingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.8)',
-  },
-  loadingText: {
-    color: GameColors.textSecondary,
-    fontSize: 16,
   },
 });
