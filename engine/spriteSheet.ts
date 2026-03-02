@@ -4,7 +4,7 @@ export const SPRITE_SIZE = 32;
 export const SPRITE_SCALE = 3;
 export const RENDERED_SIZE = SPRITE_SIZE * SPRITE_SCALE;
 
-export const ANIM_FPS = 6;
+export const ANIM_FPS = 4;
 export const WALK_FRAME_COUNT = 3;
 
 export enum Direction {

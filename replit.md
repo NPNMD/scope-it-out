@@ -48,6 +48,8 @@
 - Web: Uses WithSkiaWeb + React.lazy() to defer Skia imports until CanvasKit is loaded
 - NPC spritesheets: 160x128 (5 cols x 4 rows of 32x32 frames, 4 directional rows)
 - NPCs rendered at 96px (3x scale) with Group clip for frame extraction
+- NPC path network: PathNodes + PathSegments define walkable routes (streets, sidewalks); NPCs generate waypoints along connected nodes
+- Animation: 3-frame ping-pong at 4fps for smooth walk cycles; NPCs auto-generate new routes when path completes
 - Scope overlay uses EvenOdd fill path for vignette (dark rect with circle hole)
 - Scope magnification: world rendered twice — normal (dimmed outside scope) + magnified inside scope circle (1.8x at zoom 1, 2.6x at zoom 2)
 - Target NPC rendered 12% larger (TARGET_SCALE_BOOST=1.12) with subtle brightness boost in grayscale matrix for visual distinction

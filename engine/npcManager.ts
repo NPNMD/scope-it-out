@@ -1,5 +1,5 @@
 import { Direction, SpriteSheet } from './spriteSheet';
-import { LevelLayout, PropPlacement } from './levelLayout';
+import { LevelLayout, PropPlacement, getRandomPathRoute } from './levelLayout';
 
 export type NPCState = 'walking' | 'fleeing' | 'scattered' | 'dead';
 
@@ -30,12 +30,13 @@ export interface NPC {
   boundingBox: { x: number; y: number; width: number; height: number };
   deathTimer: number;
   opacity: number;
+  pathLayout: LevelLayout | null;
 }
 
 export const DEATH_FADE_DURATION = 0.8;
 
-const NPC_BASE_SPEED = 30;
-const NPC_SPEED_VARIANCE = 15;
+const NPC_BASE_SPEED = 25;
+const NPC_SPEED_VARIANCE = 8;
 
 let nextId = 0;
 
@@ -43,12 +44,20 @@ export function createNPC(
   x: number,
   y: number,
   spriteSheetIndex: number,
-  worldWidth: number,
-  worldHeight: number,
+  layout: LevelLayout,
   isTarget: boolean = false,
   isDecoy: boolean = false
 ): NPC {
-  const waypoints = generateWaypoints(x, y, worldWidth, worldHeight, 4 + Math.floor(Math.random() * 4));
+  const route = getRandomPathRoute(layout, 6 + Math.floor(Math.random() * 6));
+  const waypoints: Vec2[] = route.map(n => ({
+    x: n.x + (Math.random() - 0.5) * 20,
+    y: n.y + (Math.random() - 0.5) * 20,
+  }));
+
+  if (waypoints.length > 0) {
+    waypoints.push({ ...waypoints[0] });
+  }
+
   const speed = NPC_BASE_SPEED + (Math.random() - 0.5) * NPC_SPEED_VARIANCE * 2;
 
   return {
@@ -73,28 +82,8 @@ export function createNPC(
     boundingBox: { x: x - 48, y: y - 96, width: 96, height: 96 },
     deathTimer: 0,
     opacity: 1,
+    pathLayout: layout,
   };
-}
-
-function generateWaypoints(
-  startX: number,
-  startY: number,
-  worldWidth: number,
-  worldHeight: number,
-  count: number
-): Vec2[] {
-  const margin = 64;
-  const points: Vec2[] = [{ x: startX, y: startY }];
-
-  for (let i = 0; i < count; i++) {
-    points.push({
-      x: margin + Math.random() * (worldWidth - margin * 2),
-      y: margin + Math.random() * (worldHeight - margin * 2),
-    });
-  }
-
-  points.push({ x: startX, y: startY });
-  return points;
 }
 
 const FLEE_SPEED_MULTIPLIER = 1.5;
@@ -181,11 +170,33 @@ export function updateNPC(npc: NPC, dt: number): void {
   }
 
   const target = npc.waypoints[npc.currentWaypointIndex];
-  if (!target) return;
+  if (!target) {
+    if (npc.pathLayout) {
+      const newRoute = getRandomPathRoute(npc.pathLayout, 6 + Math.floor(Math.random() * 6));
+      npc.waypoints = newRoute.map(n => ({
+        x: n.x + (Math.random() - 0.5) * 20,
+        y: n.y + (Math.random() - 0.5) * 20,
+      }));
+      npc.currentWaypointIndex = 0;
+    }
+    npc.animTime += dt;
+    npc.zIndex = npc.y;
+    npc.boundingBox.x = npc.x - 48;
+    npc.boundingBox.y = npc.y - 96;
+    return;
+  }
 
   const arrived = moveToward(npc, target, npc.speed, dt);
   if (arrived) {
-    npc.currentWaypointIndex = (npc.currentWaypointIndex + 1) % npc.waypoints.length;
+    npc.currentWaypointIndex++;
+    if (npc.currentWaypointIndex >= npc.waypoints.length && npc.pathLayout) {
+      const newRoute = getRandomPathRoute(npc.pathLayout, 6 + Math.floor(Math.random() * 6));
+      npc.waypoints = newRoute.map(n => ({
+        x: n.x + (Math.random() - 0.5) * 20,
+        y: n.y + (Math.random() - 0.5) * 20,
+      }));
+      npc.currentWaypointIndex = 0;
+    }
   }
 
   npc.animTime += dt;
@@ -237,50 +248,27 @@ export function spawnTarget(
   spriteSheetIndex: number,
   layout: LevelLayout
 ): NPC {
-  const margin = 64;
-  const npcWidth = 96;
-  const npcHeight = 96;
-  const maxAttempts = 100;
-  const occlusionThreshold = 0.85;
+  const startNode = layout.pathNodes[Math.floor(Math.random() * layout.pathNodes.length)];
+  const x = startNode.x + (Math.random() - 0.5) * 20;
+  const y = startNode.y + (Math.random() - 0.5) * 20;
 
-  let x: number;
-  let y: number;
-  let attempts = 0;
-
-  do {
-    x = margin + Math.random() * (layout.worldWidth - margin * 2);
-    y = margin + Math.random() * (layout.worldHeight - margin * 2);
-    attempts++;
-
-    const wouldBeOccluded = isOccludedByBuildings(
-      x - npcWidth / 2,
-      y - npcHeight,
-      npcWidth,
-      npcHeight,
-      layout.buildings,
-      occlusionThreshold
-    );
-
-    if (!wouldBeOccluded) break;
-  } while (attempts < maxAttempts);
-
-  return createNPC(x, y, spriteSheetIndex, layout.worldWidth, layout.worldHeight, true, false);
+  return createNPC(x, y, spriteSheetIndex, layout, true, false);
 }
 
 export function spawnCrowd(
   count: number,
   spriteSheetCount: number,
-  worldWidth: number,
-  worldHeight: number
+  layout: LevelLayout
 ): NPC[] {
   const npcs: NPC[] = [];
-  const margin = 64;
+  const nodeCount = layout.pathNodes.length;
 
   for (let i = 0; i < count; i++) {
-    const x = margin + Math.random() * (worldWidth - margin * 2);
-    const y = margin + Math.random() * (worldHeight - margin * 2);
+    const node = layout.pathNodes[Math.floor(Math.random() * nodeCount)];
+    const x = node.x + (Math.random() - 0.5) * 30;
+    const y = node.y + (Math.random() - 0.5) * 30;
     const sheetIdx = Math.floor(Math.random() * spriteSheetCount);
-    npcs.push(createNPC(x, y, sheetIdx, worldWidth, worldHeight));
+    npcs.push(createNPC(x, y, sheetIdx, layout));
   }
 
   return npcs;

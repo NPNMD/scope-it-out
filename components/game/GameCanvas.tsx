@@ -108,7 +108,7 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   const targetIndex = layout.targetSpriteIndex ?? 0;
 
   const initialNpcs = useMemo(() => {
-    const crowd = spawnCrowd(layout.crowdDensity, CROWD_COUNT, layout.worldWidth, layout.worldHeight);
+    const crowd = spawnCrowd(layout.crowdDensity, CROWD_COUNT, layout);
     const target = spawnTarget(targetIndex, layout);
     return [...crowd, target];
   }, []);
