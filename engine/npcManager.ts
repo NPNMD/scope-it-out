@@ -102,7 +102,7 @@ const SCATTER_SPEED_MULTIPLIER = 2.0;
 const SCATTER_DURATION = 2.0;
 const SCATTER_RADIUS = 200;
 
-function moveToward(npc: NPC, targetPos: Vec2, speed: number, dt: number): boolean {
+function moveToward(npc: NPC, targetPos: Vec2, speed: number, dt: number, updateDirection: boolean = false): boolean {
   const dx = targetPos.x - npc.x;
   const dy = targetPos.y - npc.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
@@ -114,10 +114,12 @@ function moveToward(npc: NPC, targetPos: Vec2, speed: number, dt: number): boole
   npc.x += moveX;
   npc.y += moveY;
 
-  if (Math.abs(dx) > Math.abs(dy)) {
-    npc.direction = dx > 0 ? Direction.Right : Direction.Left;
-  } else {
-    npc.direction = dy > 0 ? Direction.Down : Direction.Up;
+  if (updateDirection) {
+    if (Math.abs(dx) > Math.abs(dy)) {
+      npc.direction = dx > 0 ? Direction.Right : Direction.Left;
+    } else {
+      npc.direction = dy > 0 ? Direction.Down : Direction.Up;
+    }
   }
 
   return false;
@@ -148,7 +150,7 @@ export function updateNPC(npc: NPC, dt: number): void {
 
   if (npc.state === 'fleeing') {
     if (npc.fleeTarget) {
-      const arrived = moveToward(npc, npc.fleeTarget, npc.baseSpeed * FLEE_SPEED_MULTIPLIER, dt);
+      const arrived = moveToward(npc, npc.fleeTarget, npc.baseSpeed * FLEE_SPEED_MULTIPLIER, dt, true);
       if (arrived) {
         npc.isAlive = false;
         npc.state = 'dead';
@@ -167,8 +169,9 @@ export function updateNPC(npc: NPC, dt: number): void {
       npc.state = 'walking';
       npc.speed = npc.baseSpeed;
       npc.fleeTarget = null;
+      npc.direction = Direction.Down;
     } else if (npc.fleeTarget) {
-      moveToward(npc, npc.fleeTarget, npc.baseSpeed * SCATTER_SPEED_MULTIPLIER, dt);
+      moveToward(npc, npc.fleeTarget, npc.baseSpeed * SCATTER_SPEED_MULTIPLIER, dt, true);
     }
     npc.animTime += dt;
     npc.zIndex = npc.y;
