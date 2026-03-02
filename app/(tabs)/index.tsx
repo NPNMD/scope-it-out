@@ -11,26 +11,22 @@ import { ScopeState } from '@/engine/scopePhysics';
 let SkiaGameScreen: React.ComponentType<any> | null = null;
 
 if (Platform.OS === 'web') {
-  try {
-    const { WithSkiaWeb } = require('@shopify/react-native-skia/lib/module/web');
-    const domain = process.env.EXPO_PUBLIC_DOMAIN || 'localhost:5000';
-    const protocol = domain.includes('localhost') ? 'http' : 'https';
-    const wasmUrl = `${protocol}://${domain}/canvaskit/canvaskit.wasm`;
+  const { WithSkiaWeb } = require('@shopify/react-native-skia/lib/module/web');
+  const domain = process.env.EXPO_PUBLIC_DOMAIN || 'localhost:5000';
+  const protocol = domain.includes('localhost') ? 'http' : 'https';
+  const wasmUrl = `${protocol}://${domain}/canvaskit/canvaskit.wasm`;
 
-    SkiaGameScreen = () => (
-      <WithSkiaWeb
-        getComponent={() => import('@/components/game/GameCanvas').then(m => ({ default: m.GameCanvas }))}
-        fallback={
-          <View style={styles.loading}>
-            <Text style={styles.loadingText}>Initializing engine...</Text>
-          </View>
-        }
-        opts={{ locateFile: (_file: string) => wasmUrl }}
-      />
-    );
-  } catch (e) {
-    console.warn('Failed to initialize SkiaWeb:', e);
-  }
+  SkiaGameScreen = () => (
+    <WithSkiaWeb
+      getComponent={() => import('@/components/game/GameCanvas').then(m => ({ default: m.GameCanvas }))}
+      fallback={
+        <View style={styles.loading}>
+          <Text style={styles.loadingText}>Initializing engine...</Text>
+        </View>
+      }
+      opts={{ locateFile: (_file: string) => wasmUrl }}
+    />
+  );
 }
 
 function BreathMeter({ scopeState }: { scopeState: ScopeState }) {
