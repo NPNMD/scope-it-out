@@ -17,20 +17,25 @@ interface ScopeOverlayProps {
   canvasScale: number;
 }
 
-const SCOPE_RADIUS_1X = Math.min(INTERNAL_WIDTH, INTERNAL_HEIGHT) * 0.38;
+export const SCOPE_RADIUS_1X = Math.min(INTERNAL_WIDTH, INTERNAL_HEIGHT) * 0.38;
+export const SCOPE_BASE_MAG = 1.8;
 const CROSSHAIR_SIZE = 14;
 const CROSSHAIR_GAP = 4;
 const CROSSHAIR_THICKNESS = 1.5;
 const RING_THICKNESS = 2;
 
-export function ScopeOverlay({ scopeState, canvasScale }: ScopeOverlayProps) {
+export function getScopeRadius(zoom: number): number {
+  return SCOPE_RADIUS_1X / zoom;
+}
+
+export function getScopeMagnification(zoom: number): number {
+  return SCOPE_BASE_MAG + (zoom - 1) * 0.8;
+}
+
+export function ScopeVignette({ scopeState }: ScopeOverlayProps) {
   const centerX = INTERNAL_WIDTH / 2;
   const centerY = INTERNAL_HEIGHT / 2;
-
-  const scopeRadius = SCOPE_RADIUS_1X / scopeState.zoom;
-
-  const crossX = centerX + scopeState.swayX;
-  const crossY = centerY + scopeState.swayY;
+  const scopeRadius = getScopeRadius(scopeState.zoom);
 
   const vignettePath = useMemo(() => {
     const p = Skia.Path.Make();
@@ -44,9 +49,22 @@ export function ScopeOverlay({ scopeState, canvasScale }: ScopeOverlayProps) {
     <Group>
       <Path
         path={vignettePath}
-        color="rgba(0, 0, 0, 0.80)"
+        color="rgba(0, 0, 0, 0.82)"
       />
+    </Group>
+  );
+}
 
+export function ScopeCrosshair({ scopeState }: ScopeOverlayProps) {
+  const centerX = INTERNAL_WIDTH / 2;
+  const centerY = INTERNAL_HEIGHT / 2;
+  const scopeRadius = getScopeRadius(scopeState.zoom);
+
+  const crossX = centerX + scopeState.swayX;
+  const crossY = centerY + scopeState.swayY;
+
+  return (
+    <Group>
       <Circle
         cx={centerX}
         cy={centerY}

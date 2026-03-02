@@ -26,6 +26,15 @@ const GRAYSCALE_MATRIX = [
   0, 0, 0, 1, 0,
 ];
 
+const TARGET_GRAYSCALE_MATRIX = [
+  0.299, 0.587, 0.114, 0, 0.06,
+  0.299, 0.587, 0.114, 0, 0.06,
+  0.299, 0.587, 0.114, 0, 0.06,
+  0, 0, 0, 1, 0,
+];
+
+const TARGET_SCALE_BOOST = 1.12;
+
 interface NpcLayerProps {
   npcs: NPC[];
   crowdImages: (SkImage | null)[];
@@ -45,18 +54,23 @@ function NpcSprite({
   const anim = sheet.animations[npc.direction];
   const frame = getAnimationFrame(anim, npc.animTime);
 
-  const drawX = npc.x - RENDERED_SIZE / 2;
-  const drawY = npc.y - RENDERED_SIZE;
+  const boost = npc.isTarget ? TARGET_SCALE_BOOST : 1;
+  const renderSize = RENDERED_SIZE * boost;
 
-  const scaleX = RENDERED_SIZE / SPRITE_SIZE;
-  const scaleY = RENDERED_SIZE / SPRITE_SIZE;
+  const drawX = npc.x - renderSize / 2;
+  const drawY = npc.y - renderSize;
 
-  const clipRect = rect(drawX, drawY, RENDERED_SIZE, RENDERED_SIZE);
+  const scaleX = renderSize / SPRITE_SIZE;
+  const scaleY = renderSize / SPRITE_SIZE;
+
+  const clipRect = rect(drawX, drawY, renderSize, renderSize);
 
   const imgX = drawX - frame.srcRect.x * scaleX;
   const imgY = drawY - frame.srcRect.y * scaleY;
   const imgW = sheet.image.width() * scaleX;
   const imgH = sheet.image.height() * scaleY;
+
+  const grayscaleMatrix = npc.isTarget ? TARGET_GRAYSCALE_MATRIX : GRAYSCALE_MATRIX;
 
   return (
     <Group clip={clipRect} opacity={npc.opacity}>
@@ -68,7 +82,7 @@ function NpcSprite({
         height={imgH}
         sampling={{ filter: FilterMode.Nearest, mipmap: MipmapMode.None }}
       >
-        {npc.isGrayscale && <ColorMatrix matrix={GRAYSCALE_MATRIX} />}
+        {npc.isGrayscale && <ColorMatrix matrix={grayscaleMatrix} />}
       </Image>
     </Group>
   );

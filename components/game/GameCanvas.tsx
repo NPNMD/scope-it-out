@@ -5,6 +5,7 @@ import {
   useImage,
   Group,
   Rect,
+  Skia,
 } from '@shopify/react-native-skia';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGameLoop } from '@/engine/gameLoop';
@@ -27,7 +28,7 @@ import { useGameState } from '@/contexts/GameStateContext';
 import { GameColors } from '@/constants/colors';
 import { EnvironmentRenderer } from './EnvironmentRenderer';
 import { NpcLayer } from './NpcLayer';
-import { ScopeOverlay } from './ScopeOverlay';
+import { ScopeVignette, ScopeCrosshair, getScopeRadius, getScopeMagnification } from './ScopeOverlay';
 import { SplatLayer } from './SplatEffect';
 
 const RENDER_THROTTLE_MS = 50;
@@ -218,6 +219,17 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   const shakeOffsetX = screenShake.active ? screenShake.offsetX : 0;
   const shakeOffsetY = screenShake.active ? screenShake.offsetY : 0;
 
+  const centerX = INTERNAL_WIDTH / 2;
+  const centerY = INTERNAL_HEIGHT / 2;
+  const scopeRadius = getScopeRadius(scopeState.zoom);
+  const scopeMag = getScopeMagnification(scopeState.zoom);
+
+  const scopeClip = useMemo(() => {
+    const p = Skia.Path.Make();
+    p.addCircle(centerX, centerY, scopeRadius);
+    return p;
+  }, [scopeRadius, centerX, centerY]);
+
   return (
     <View style={[styles.container, { backgroundColor: GameColors.background }]}>
       <View style={{ height: topInset + offsetY }} />
@@ -252,7 +264,42 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
               <SplatLayer decals={splatDecals} />
             </Group>
 
-            <ScopeOverlay
+            <ScopeVignette
+              scopeState={scopeState}
+              canvasScale={scale}
+            />
+
+            <Group clip={scopeClip}>
+              <Rect x={0} y={0} width={INTERNAL_WIDTH} height={INTERNAL_HEIGHT} color="#1a1a2e" />
+              <Group transform={[
+                { translateX: shakeOffsetX },
+                { translateY: shakeOffsetY },
+                { translateX: centerX },
+                { translateY: centerY },
+                { scale: scopeMag },
+                { translateX: -centerX },
+                { translateY: -centerY },
+                { translateX: -camera.x },
+                { translateY: -camera.y },
+              ]}>
+                <EnvironmentRenderer
+                  layout={layout}
+                  images={envImages}
+                  camera={camera}
+                />
+
+                <NpcLayer
+                  npcs={sortedNpcs}
+                  crowdImages={crowdImages}
+                  targetImages={targetImagesList}
+                  camera={camera}
+                />
+
+                <SplatLayer decals={splatDecals} />
+              </Group>
+            </Group>
+
+            <ScopeCrosshair
               scopeState={scopeState}
               canvasScale={scale}
             />

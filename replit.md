@@ -20,7 +20,7 @@
 - `components/game/GameCanvas.tsx` — Main Skia Canvas with scope, hit detection, splats, screen shake
 - `components/game/EnvironmentRenderer.tsx` — Grayscale tiled city environment
 - `components/game/NpcLayer.tsx` — NPC sprite rendering with spritesheet animation + grayscale toggle
-- `components/game/ScopeOverlay.tsx` — Scope vignette (80% darken), crosshair with Perlin noise sway
+- `components/game/ScopeOverlay.tsx` — Split into ScopeVignette + ScopeCrosshair; exports getScopeRadius/getScopeMagnification
 - `components/game/SplatEffect.tsx` — Blood splat decals, screen shake, haptic feedback
 - `components/hud/DossierCard.tsx` — Target portrait thumbnail + expandable modal with descriptors
 - `components/hud/TouchControls.tsx` — Mobile buttons (fire, breath hold, zoom) + web keyboard hints
@@ -49,6 +49,8 @@
 - NPC spritesheets: 160x128 (5 cols x 4 rows of 32x32 frames, 4 directional rows)
 - NPCs rendered at 96px (3x scale) with Group clip for frame extraction
 - Scope overlay uses EvenOdd fill path for vignette (dark rect with circle hole)
+- Scope magnification: world rendered twice — normal (dimmed outside scope) + magnified inside scope circle (1.8x at zoom 1, 2.6x at zoom 2)
+- Target NPC rendered 12% larger (TARGET_SCALE_BOOST=1.12) with subtle brightness boost in grayscale matrix for visual distinction
 - Input abstracted through InputContext: touch (PanResponder + buttons) and web (mouse + keyboard)
 - Camera position driven by scope pan; crosshair world pos = camera + viewport center + sway
 
