@@ -518,10 +518,15 @@ All game assets are generated via the RetroDiffusion API **offline, at build tim
 
 ### 8.1 API Reference
 
-- **Endpoint:** `POST https://api.retrodiffusion.ai/v1/inferences`
+- **Inference Endpoint:** `POST https://api.retrodiffusion.ai/v1/inferences`
+- **Edit Endpoint:** `POST https://api.retrodiffusion.ai/v1/edit` (progressive editing, $0.06/edit)
+- **Balance Check:** `GET https://api.retrodiffusion.ai/v1/inferences/credits`
 - **Auth Header:** `X-RD-Token: YOUR_API_KEY`
-- **Usage:** A standalone Node.js script (`tools/retrodiffusion/`) is used to batch-generate assets. Output is saved directly to `assets/game/`.
-- **Bug Fix Note:** The `img2img` helper function must **not** include `"model": model` in the payload dictionary, as `model` is not a defined parameter. The API infers the model from `prompt_style`.
+- **Usage:** Standalone Node.js scripts in `tools/retrodiffusion/` batch-generate assets. Output is saved to `assets/game/`.
+- **Full API reference:** See `tools/retrodiffusion/API_REFERENCE.md` for complete style catalog, pricing, and parameter documentation.
+- **Bug Fix Note:** The `img2img` helper must **NOT** include `"model": model` in the payload. The API infers the model from `prompt_style`. Including it causes errors.
+- **Cost check:** Use `check_cost: true` to estimate credit cost before generating.
+- **Edit endpoint:** Use `/v1/edit` for progressive editing of existing sprites (e.g., adding accessories to crowd NPCs). Supports chaining: output of one edit becomes input for the next.
 
 ### 8.2 Crowd NPC Generation (The Decoys)
 
@@ -575,24 +580,48 @@ All game assets are generated via the RetroDiffusion API **offline, at build tim
 
 | Asset Type | Style | Notes |
 |---|---|---|
-| **Ground Tiles** | `rd_tile__tileset` (16x16 or 32x32) | Use `tile_x: true, tile_y: true` for seamless tiling |
-| **City Buildings** | `rd_plus__isometric_asset` | `remove_bg: true` for layering |
-| **Street Props** (lampposts, cars, benches) | `rd_plus__topdown_asset` | `remove_bg: true` |
+| **Ground Tiles (full tileset)** | `rd_tile__tileset` (16x16–32x32) | Wang-style tile combinations. Supports `input_image` for inspiration. |
+| **Ground Tiles (advanced)** | `rd_tile__tileset_advanced` (16x16–32x32) | Two-texture tilesets: `prompt` for inside, `extra_prompt` for outside texture. |
+| **Single Tiles** | `rd_tile__single_tile` (16x16–64x64) | Detailed single tile textures for custom surfaces. |
+| **Tile Props (small)** | `rd_tile__tile_object` (16x16–96x96) | Small assets for placing on tile sections. |
+| **Scene Props (large)** | `rd_tile__scene_object` (64x64–384x384) | Large assets for map placement (buildings, vehicles). |
+| **City Buildings** | `rd_plus__isometric_asset` | `remove_bg: true` for layering. |
+| **Street Props** | `rd_plus__topdown_asset` | `remove_bg: true`. 3/4 top-down perspective. |
 | **UI Panels / Dossier Frame** | `rd_pro__ui_panel` or `rd_fast__ui` | |
 | **Blood Splat Decals** | `rd_pro__default` | Prompt: `"top-down view blood splatter, pixel art, transparent background"` |
-| **Upgrade Icons** | `rd_plus__skill_icon` (16x16–128x128) | |
+| **Upgrade Icons** | `rd_plus__skill_icon` (16x16–128x128) | Icons for skills, abilities, or spells. |
+| **VFX Animations** | `animation__vfx` (24x24–96x96, square) | Fire, explosions, lightning for hit effects. |
+| **Progressive Edits** | `/v1/edit` endpoint | Add accessories (umbrellas, hats, bags) to existing NPC sprites. $0.06/edit. |
 
 ### 8.6 Cost Estimation
 
-| Asset | Style | Est. Cost per Image |
+| Asset | Style | Cost per Image |
 |---|---|---|
 | Crowd NPC animation | `animation__small_sprites` | $0.07 |
 | Target (img2img) | `animation__small_sprites` | $0.07 |
-| Ground tileset | `rd_tile__tileset` | $0.10 |
+| VFX animation | `animation__vfx` | $0.07 |
+| Ground tileset | `rd_tile__tileset` / `_advanced` | $0.10 |
+| Single tile | `rd_tile__single_tile` | ~$0.02 |
+| Tile prop (small) | `rd_tile__tile_object` | ~$0.02 |
+| Scene prop (large) | `rd_tile__scene_object` | ~$0.025 |
 | City building | `rd_plus__isometric_asset` | ~$0.025 |
 | Street prop | `rd_plus__topdown_asset` | ~$0.025 |
+| Upgrade icon | `rd_plus__skill_icon` | ~$0.02 |
+| UI panel | `rd_pro__ui_panel` | $0.22 |
+| Progressive edit | `/v1/edit` | $0.06 |
 
-**Estimated batch for one full level:** ~50 crowd NPCs + 1 target + 5 decoys + 10 props + 2 tilesets = ~$4.10 per level asset batch. Assets are reused across contracts.
+**Use `check_cost: true` before any batch to verify exact costs against your balance.**
+
+**Estimated batch for one full biome:**
+- 10 crowd NPCs × $0.07 = $0.70
+- 10 targets × $0.07 = $0.70
+- 10 decoys × $0.07 = $0.70
+- 2 tilesets × $0.10 = $0.20
+- 10 tile/scene props × ~$0.025 = $0.25
+- 5 VFX animations × $0.07 = $0.35
+- 10 upgrade icons × $0.02 = $0.20
+- **Total per biome: ~$3.10**
+- Assets are reused across all contracts in that biome. 5 biomes total = ~$15.50 one-time for all game art.
 
 ### 8.7 Asset Generation Script
 
