@@ -5,6 +5,8 @@ import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { InputProvider } from "@/contexts/InputContext";
+import { GameStateProvider } from "@/contexts/GameStateContext";
 import { queryClient } from "@/lib/query-client";
 
 SplashScreen.preventAutoHideAsync();
@@ -27,7 +29,11 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <GestureHandlerRootView>
           <KeyboardProvider>
-            <RootLayoutNav />
+            <InputProvider>
+              <GameStateProvider>
+                <RootLayoutNav />
+              </GameStateProvider>
+            </InputProvider>
           </KeyboardProvider>
         </GestureHandlerRootView>
       </QueryClientProvider>

@@ -52,6 +52,36 @@ export function getTargetAssets(): DataSourceParam[] {
   return TARGET_ASSETS;
 }
 
+export function getTargetAsset(index: number): DataSourceParam | undefined {
+  return TARGET_ASSETS[index];
+}
+
+export const TARGET_DESCRIPTORS: string[][] = [
+  ['Pink feathered outfit', 'Tall headdress', 'Flashy accessories'],
+  ['Dark formal suit', 'Diplomatic sash', 'Briefcase'],
+  ['Bright yellow coat', 'Small hat', 'Songbird companion'],
+  ['Red flannel shirt', 'Thick beard', 'Carrying an axe'],
+  ['Hawaiian shirt', 'Camera around neck', 'Sunhat and sandals'],
+  ['Black and white habit', 'Rosary beads', 'Modest attire'],
+  ['Navy peacoat', 'Sailor cap', 'Anchor tattoo'],
+  ['Wide-brim hat', 'Leather boots', 'Bolo tie'],
+  ['Blue scrubs', 'Surgical mask', 'Latex gloves'],
+  ['Black and white stripes', 'White face paint', 'Beret'],
+];
+
+export const TARGET_NAMES: string[] = [
+  'The Flamingo',
+  'The Consul',
+  'The Canary',
+  'The Lumberjack',
+  'The Tourist',
+  'The Nun',
+  'The Sailor',
+  'The Cowboy',
+  'The Surgeon',
+  'The Mime',
+];
+
 export function getEnvAsset(key: string): DataSourceParam | undefined {
   return ENV_ASSETS[key];
 }

@@ -11,16 +11,24 @@ import { useGameLoop } from '@/engine/gameLoop';
 import {
   Camera,
   createCamera,
+  clampCamera,
   getCanvasScale,
   INTERNAL_WIDTH,
   INTERNAL_HEIGHT,
 } from '@/engine/camera';
-import { NPC, updateNPC, spawnCrowd } from '@/engine/npcManager';
+import { NPC, updateNPC, spawnCrowd, spawnTarget, triggerFlee, triggerScatter } from '@/engine/npcManager';
 import { getCrowdAssets, getTargetAssets, getEnvAsset, CROWD_COUNT } from '@/engine/assetRegistry';
 import { CITY_BLOCK_LAYOUT } from '@/engine/levelLayout';
+import { ScopeState, createScopeState, updateScopePhysics, toggleZoom as toggleScopeZoom } from '@/engine/scopePhysics';
+import { detectHit } from '@/engine/hitDetection';
+import { SplatDecal, ScreenShake, processHitEffect, updateScreenShake } from '@/components/game/SplatEffect';
+import { useInput } from '@/contexts/InputContext';
+import { useGameState } from '@/contexts/GameStateContext';
 import { GameColors } from '@/constants/colors';
 import { EnvironmentRenderer } from './EnvironmentRenderer';
 import { NpcLayer } from './NpcLayer';
+import { ScopeOverlay } from './ScopeOverlay';
+import { SplatLayer } from './SplatEffect';
 
 const RENDER_THROTTLE_MS = 50;
 
@@ -31,6 +39,8 @@ interface GameCanvasProps {
 export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   const { width: deviceWidth, height: deviceHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { inputState, consumePanDelta, consumeFire } = useInput();
+  const { updateScopeState } = useGameState();
 
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
@@ -94,23 +104,108 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
     'prop-tree': treeImg,
   }), [sidewalkImg, roadImg, buildingApt, buildingOffice, buildingShop, carImg1, carImg2, treeImg]);
 
-  const [camera] = useState<Camera>(createCamera);
-  const npcsRef = useRef<NPC[]>(
-    spawnCrowd(layout.crowdDensity, CROWD_COUNT, layout.worldWidth, layout.worldHeight)
-  );
+  const targetIndex = layout.targetSpriteIndex ?? 0;
+
+  const initialNpcs = useMemo(() => {
+    const crowd = spawnCrowd(layout.crowdDensity, CROWD_COUNT, layout.worldWidth, layout.worldHeight);
+    const target = spawnTarget(targetIndex, layout);
+    return [...crowd, target];
+  }, []);
+  const npcsRef = useRef<NPC[]>(initialNpcs);
+
+  const cameraRef = useRef<Camera>(createCamera());
+  const scopeRef = useRef<ScopeState>(createScopeState(
+    layout.worldWidth / 2 - INTERNAL_WIDTH / 2,
+    layout.worldHeight / 2 - INTERNAL_HEIGHT / 2
+  ));
+  const splatsRef = useRef<SplatDecal[]>([]);
+  const shakeRef = useRef<ScreenShake>({ active: false, duration: 0, elapsed: 0, intensity: 0, offsetX: 0, offsetY: 0 });
+  const prevZoomRef = useRef(inputState.isZoomToggled);
+
   const [, setRenderTick] = useState(0);
   const lastRenderTime = useRef(0);
+
+  const [camera, setCamera] = useState<Camera>(cameraRef.current);
+  const [scopeState, setScopeState] = useState<ScopeState>(scopeRef.current);
+  const [splatDecals, setSplatDecals] = useState<SplatDecal[]>([]);
+  const [screenShake, setScreenShake] = useState<ScreenShake>(shakeRef.current);
 
   const update = useCallback((dt: number) => {
     for (const npc of npcsRef.current) {
       updateNPC(npc, dt);
     }
+
+    const { dx, dy } = consumePanDelta();
+
+    const newScopeX = scopeRef.current.x + dx / scale;
+    const newScopeY = scopeRef.current.y + dy / scale;
+    scopeRef.current.x = newScopeX;
+    scopeRef.current.y = newScopeY;
+
+    scopeRef.current = updateScopePhysics(scopeRef.current, dt, inputState.isHoldingBreath);
+
+    if (inputState.isZoomToggled !== prevZoomRef.current) {
+      prevZoomRef.current = inputState.isZoomToggled;
+      scopeRef.current = toggleScopeZoom(scopeRef.current);
+    }
+
+    cameraRef.current = clampCamera({
+      x: scopeRef.current.x,
+      y: scopeRef.current.y,
+      zoom: scopeRef.current.zoom,
+    }, { width: layout.worldWidth, height: layout.worldHeight });
+
+    scopeRef.current.x = cameraRef.current.x;
+    scopeRef.current.y = cameraRef.current.y;
+
+    const fired = consumeFire();
+    if (fired) {
+      const crosshairWorldX = cameraRef.current.x + (INTERNAL_WIDTH / 2 + scopeRef.current.swayX) / cameraRef.current.zoom;
+      const crosshairWorldY = cameraRef.current.y + (INTERNAL_HEIGHT / 2 + scopeRef.current.swayY) / cameraRef.current.zoom;
+      const crosshairWorld = { x: crosshairWorldX, y: crosshairWorldY };
+
+      const hitResult = detectHit(crosshairWorld, npcsRef.current);
+      const { splat, shake } = processHitEffect(hitResult, crosshairWorld);
+
+      if (splat) {
+        const MAX_SPLATS = 20;
+        const newSplats = [...splatsRef.current, splat];
+        splatsRef.current = newSplats.length > MAX_SPLATS
+          ? newSplats.slice(newSplats.length - MAX_SPLATS)
+          : newSplats;
+      }
+      if (shake) {
+        shakeRef.current = shake;
+      }
+
+      if (hitResult.type === 'civilian') {
+        const targetNpc = npcsRef.current.find(n => n.isTarget && n.isAlive);
+        if (targetNpc) {
+          triggerFlee(targetNpc, { width: layout.worldWidth, height: layout.worldHeight });
+        }
+        triggerScatter(npcsRef.current, crosshairWorld);
+      } else if (hitResult.type === 'target') {
+        triggerScatter(npcsRef.current, crosshairWorld);
+      } else {
+        triggerScatter(npcsRef.current, crosshairWorld, 100);
+      }
+    }
+
+    if (shakeRef.current.active) {
+      shakeRef.current = updateScreenShake(shakeRef.current, dt);
+    }
+
     const now = performance.now();
     if (now - lastRenderTime.current >= RENDER_THROTTLE_MS) {
       lastRenderTime.current = now;
+      setCamera({ ...cameraRef.current });
+      setScopeState({ ...scopeRef.current });
+      setSplatDecals([...splatsRef.current]);
+      setScreenShake({ ...shakeRef.current });
+      updateScopeState({ ...scopeRef.current });
       setRenderTick(t => t + 1);
     }
-  }, []);
+  }, [scale, inputState.isHoldingBreath, inputState.isZoomToggled]);
 
   useGameLoop(update, !isPaused);
 
@@ -119,6 +214,9 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   const sortedNpcs = useMemo(() => {
     return [...npcsRef.current].sort((a, b) => a.zIndex - b.zIndex);
   });
+
+  const shakeOffsetX = screenShake.active ? screenShake.offsetX : 0;
+  const shakeOffsetY = screenShake.active ? screenShake.offsetY : 0;
 
   return (
     <View style={[styles.container, { backgroundColor: GameColors.background }]}>
@@ -134,7 +232,10 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
 
         {allImagesLoaded && (
           <Group transform={[{ scale }]}>
-            <Group transform={[{ translateX: -camera.x }, { translateY: -camera.y }]}>
+            <Group transform={[
+              { translateX: -camera.x + shakeOffsetX },
+              { translateY: -camera.y + shakeOffsetY },
+            ]}>
               <EnvironmentRenderer
                 layout={layout}
                 images={envImages}
@@ -147,7 +248,14 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
                 targetImages={targetImagesList}
                 camera={camera}
               />
+
+              <SplatLayer decals={splatDecals} />
             </Group>
+
+            <ScopeOverlay
+              scopeState={scopeState}
+              canvasScale={scale}
+            />
           </Group>
         )}
 

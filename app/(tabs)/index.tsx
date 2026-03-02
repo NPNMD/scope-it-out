@@ -1,8 +1,14 @@
 import React from 'react';
 import { View, StyleSheet, Platform, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInput } from '@/contexts/InputContext';
+import { useGameState } from '@/contexts/GameStateContext';
+import DossierCard from '@/components/hud/DossierCard';
+import TouchControls from '@/components/hud/TouchControls';
 import { GameColors } from '@/constants/colors';
+import { ScopeState } from '@/engine/scopePhysics';
 
-let SkiaGameScreen: React.ComponentType | null = null;
+let SkiaGameScreen: React.ComponentType<any> | null = null;
 
 if (Platform.OS === 'web') {
   const { WithSkiaWeb } = require('@shopify/react-native-skia/lib/module/web');
@@ -23,19 +29,56 @@ if (Platform.OS === 'web') {
   );
 }
 
+function BreathMeter({ scopeState }: { scopeState: ScopeState }) {
+  const ratio = scopeState.breathStamina / scopeState.maxBreathStamina;
+  const barColor = scopeState.isHoldingBreath
+    ? (ratio > 0.3 ? GameColors.breathFull : GameColors.breathDepleted)
+    : GameColors.breathFull;
+
+  return (
+    <View style={breathStyles.container}>
+      <View style={breathStyles.track}>
+        <View style={[breathStyles.fill, { width: `${ratio * 100}%`, backgroundColor: barColor }]} />
+      </View>
+    </View>
+  );
+}
+
+function GameHUDOverlay() {
+  const insets = useSafeAreaInsets();
+  const topInset = Platform.OS === 'web' ? 67 : insets.top;
+  const { scopeState, targetIndex } = useGameState();
+
+  return (
+    <View style={[styles.hudOverlay, { pointerEvents: 'box-none' }]}>
+      <View style={[styles.topHud, { top: topInset + 12, pointerEvents: 'box-none' }]}>
+        <View style={styles.dossierCorner}>
+          <DossierCard targetIndex={targetIndex} />
+        </View>
+        <BreathMeter scopeState={scopeState} />
+      </View>
+      <TouchControls />
+    </View>
+  );
+}
+
 export default function GameScreen() {
+  const { panResponder } = useInput();
+
   if (Platform.OS === 'web' && SkiaGameScreen) {
     return (
       <View style={styles.container}>
         <SkiaGameScreen />
+        <GameHUDOverlay />
       </View>
     );
   }
 
   const { GameCanvas } = require('@/components/game/GameCanvas');
   return (
-    <View style={styles.container}>
+    <View style={styles.container} {...panResponder.panHandlers}>
       <GameCanvas />
+      <GameHUDOverlay />
     </View>
   );
 }
@@ -56,5 +99,38 @@ const styles = StyleSheet.create({
     fontSize: 16,
     paddingHorizontal: 20,
     textAlign: 'center',
+  },
+  hudOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  topHud: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  dossierCorner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+});
+
+const breathStyles = StyleSheet.create({
+  container: {
+    width: 100,
+    alignItems: 'flex-end',
+  },
+  track: {
+    width: 80,
+    height: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  fill: {
+    height: '100%',
+    borderRadius: 3,
   },
 });
