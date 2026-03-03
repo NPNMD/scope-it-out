@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { View, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import {
   Canvas,
@@ -11,7 +11,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGameLoop } from '@/engine/gameLoop';
 import {
   Camera,
-  createCamera,
   clampCamera,
   getCanvasScale,
   INTERNAL_WIDTH,
@@ -19,7 +18,7 @@ import {
 } from '@/engine/camera';
 import { NPC, updateNPC, spawnCrowd, spawnTarget, triggerFlee, triggerScatter } from '@/engine/npcManager';
 import { getCrowdAssets, getTargetAssets, getEnvAsset, CROWD_COUNT } from '@/engine/assetRegistry';
-import { CITY_BLOCK_LAYOUT } from '@/engine/levelLayout';
+import { generateCityGrid } from '@/engine/levelLayout';
 import { ScopeState, createScopeState, updateScopePhysics, toggleZoom as toggleScopeZoom } from '@/engine/scopePhysics';
 import { detectHit } from '@/engine/hitDetection';
 import { SplatDecal, ScreenShake, processHitEffect, updateScreenShake, updateSplats } from '@/components/game/SplatEffect';
@@ -33,15 +32,18 @@ import { SplatLayer } from './SplatEffect';
 
 const RENDER_THROTTLE_MS = 50;
 
-interface GameCanvasProps {
-  isPaused?: boolean;
-}
-
-export function GameCanvas({ isPaused = false }: GameCanvasProps) {
+export function GameCanvas() {
   const { width: deviceWidth, height: deviceHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { inputState, consumePanDelta, consumeFire } = useInput();
-  const { updateScopeState } = useGameState();
+  const {
+    updateScopeState,
+    updateTimeRemaining,
+    currentContract,
+    completeContract,
+    failContract,
+    gamePhase,
+  } = useGameState();
 
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
@@ -51,7 +53,6 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
   const canvasWidth = INTERNAL_WIDTH * scale;
   const canvasHeight = INTERNAL_HEIGHT * scale;
 
-  const layout = CITY_BLOCK_LAYOUT;
   const crowdAssets = getCrowdAssets();
   const targetAssets = getTargetAssets();
 
@@ -105,51 +106,95 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
     'prop-tree': treeImg,
   }), [sidewalkImg, roadImg, buildingApt, buildingOffice, buildingShop, carImg1, carImg2, treeImg]);
 
-  const targetIndex = layout.targetSpriteIndex ?? 0;
+  const contractKey = currentContract?.contractIndex ?? -1;
+  const targetIndex = currentContract?.targetIndex ?? 0;
+  const crowdDensity = currentContract?.crowdDensity ?? 60;
+  const timeLimit = currentContract?.timeLimit ?? 90;
 
-  const initialNpcs = useMemo(() => {
-    const crowd = spawnCrowd(layout.crowdDensity, CROWD_COUNT, layout);
-    const target = spawnTarget(targetIndex, layout);
-    return [...crowd, target];
-  }, []);
-  const npcsRef = useRef<NPC[]>(initialNpcs);
-
-  const cameraRef = useRef<Camera>({
-    x: layout.worldWidth / 2 - INTERNAL_WIDTH / 2,
-    y: layout.worldHeight / 2 - INTERNAL_HEIGHT / 2,
-    zoom: 1,
-  });
-  const scopeRef = useRef<ScopeState>(createScopeState(
-    layout.worldWidth / 2 - INTERNAL_WIDTH / 2,
-    layout.worldHeight / 2 - INTERNAL_HEIGHT / 2
-  ));
+  const layoutRef = useRef(generateCityGrid(targetIndex));
+  const npcsRef = useRef<NPC[]>([]);
+  const cameraRef = useRef<Camera>({ x: 0, y: 0, zoom: 1 });
+  const scopeRef = useRef<ScopeState>(createScopeState());
   const splatsRef = useRef<SplatDecal[]>([]);
   const shakeRef = useRef<ScreenShake>({ active: false, duration: 0, elapsed: 0, intensity: 0, offsetX: 0, offsetY: 0 });
   const prevZoomRef = useRef(inputState.isZoomToggled);
 
+  const shotsFiredRef = useRef(0);
+  const civiliansKilledRef = useRef(0);
+  const timeElapsedRef = useRef(0);
+  const gameEndedRef = useRef(false);
+
   const [, setRenderTick] = useState(0);
   const lastRenderTime = useRef(0);
 
-  const [camera, setCamera] = useState<Camera>(() => ({
-    x: layout.worldWidth / 2 - INTERNAL_WIDTH / 2,
-    y: layout.worldHeight / 2 - INTERNAL_HEIGHT / 2,
-    zoom: 1,
-  }));
-  const [scopeState, setScopeState] = useState<ScopeState>(scopeRef.current);
+  const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
+  const [scopeState, setScopeState] = useState<ScopeState>(createScopeState());
   const [splatDecals, setSplatDecals] = useState<SplatDecal[]>([]);
   const [screenShake, setScreenShake] = useState<ScreenShake>(shakeRef.current);
+  const [timeRemaining, setTimeRemaining] = useState(timeLimit);
+
+  useEffect(() => {
+    if (gamePhase !== 'playing' || !currentContract) return;
+
+    const layout = generateCityGrid(targetIndex);
+    layoutRef.current = layout;
+
+    const crowd = spawnCrowd(crowdDensity, CROWD_COUNT, layout);
+    const target = spawnTarget(targetIndex, layout);
+    npcsRef.current = [...crowd, target];
+
+    const cx = layout.worldWidth / 2 - INTERNAL_WIDTH / 2;
+    const cy = layout.worldHeight / 2 - INTERNAL_HEIGHT / 2;
+    cameraRef.current = { x: cx, y: cy, zoom: 1 };
+    scopeRef.current = createScopeState(cx, cy);
+    splatsRef.current = [];
+    shakeRef.current = { active: false, duration: 0, elapsed: 0, intensity: 0, offsetX: 0, offsetY: 0 };
+    prevZoomRef.current = false;
+
+    shotsFiredRef.current = 0;
+    civiliansKilledRef.current = 0;
+    timeElapsedRef.current = 0;
+    gameEndedRef.current = false;
+
+    setCamera({ x: cx, y: cy, zoom: 1 });
+    setScopeState(scopeRef.current);
+    setSplatDecals([]);
+    setScreenShake(shakeRef.current);
+    setTimeRemaining(currentContract.timeLimit);
+  }, [contractKey, gamePhase]);
+
+  const layout = layoutRef.current;
 
   const update = useCallback((dt: number) => {
+    if (gameEndedRef.current) return;
+
+    timeElapsedRef.current += dt;
+    const remaining = Math.max(0, timeLimit - timeElapsedRef.current);
+
+    if (remaining <= 0) {
+      gameEndedRef.current = true;
+      failContract('timeout', timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
+      return;
+    }
+
+    const targetWasFleeing = npcsRef.current.some(n => n.isTarget && n.state === 'fleeing');
+
     for (const npc of npcsRef.current) {
       updateNPC(npc, dt);
     }
 
-    const { dx, dy } = consumePanDelta();
+    if (targetWasFleeing) {
+      const targetNpc = npcsRef.current.find(n => n.isTarget);
+      if (targetNpc && !targetNpc.isAlive && targetNpc.state === 'dead') {
+        gameEndedRef.current = true;
+        failContract('escaped', timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
+        return;
+      }
+    }
 
-    const newScopeX = scopeRef.current.x + dx / scale;
-    const newScopeY = scopeRef.current.y + dy / scale;
-    scopeRef.current.x = newScopeX;
-    scopeRef.current.y = newScopeY;
+    const { dx, dy } = consumePanDelta();
+    scopeRef.current.x += dx / scale;
+    scopeRef.current.y += dy / scale;
 
     scopeRef.current = updateScopePhysics(scopeRef.current, dt, inputState.isHoldingBreath);
 
@@ -169,6 +214,8 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
 
     const fired = consumeFire();
     if (fired) {
+      shotsFiredRef.current++;
+
       const crosshairWorldX = cameraRef.current.x + (INTERNAL_WIDTH / 2 + scopeRef.current.swayX) / cameraRef.current.zoom;
       const crosshairWorldY = cameraRef.current.y + (INTERNAL_HEIGHT / 2 + scopeRef.current.swayY) / cameraRef.current.zoom;
       const crosshairWorld = { x: crosshairWorldX, y: crosshairWorldY };
@@ -187,13 +234,18 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
         shakeRef.current = shake;
       }
 
-      if (hitResult.type === 'civilian') {
-        const targetNpc = npcsRef.current.find(n => n.isTarget && n.isAlive);
-        if (targetNpc) {
-          triggerFlee(targetNpc, { width: layout.worldWidth, height: layout.worldHeight });
-        }
+      if (hitResult.type === 'target') {
+        gameEndedRef.current = true;
         triggerScatter(npcsRef.current, crosshairWorld);
-      } else if (hitResult.type === 'target') {
+        setTimeout(() => {
+          completeContract(timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
+        }, 1500);
+      } else if (hitResult.type === 'civilian') {
+        civiliansKilledRef.current++;
+        const aliveTarget = npcsRef.current.find(n => n.isTarget && n.isAlive);
+        if (aliveTarget) {
+          triggerFlee(aliveTarget, { width: layout.worldWidth, height: layout.worldHeight });
+        }
         triggerScatter(npcsRef.current, crosshairWorld);
       } else {
         triggerScatter(npcsRef.current, crosshairWorld, 100);
@@ -213,12 +265,16 @@ export function GameCanvas({ isPaused = false }: GameCanvasProps) {
       setScopeState({ ...scopeRef.current });
       setSplatDecals([...splatsRef.current]);
       setScreenShake({ ...shakeRef.current });
+      const tr = Math.max(0, timeLimit - timeElapsedRef.current);
+      setTimeRemaining(tr);
       updateScopeState({ ...scopeRef.current });
+      updateTimeRemaining(tr);
       setRenderTick(t => t + 1);
     }
-  }, [scale, inputState.isHoldingBreath, inputState.isZoomToggled]);
+  }, [scale, inputState.isHoldingBreath, inputState.isZoomToggled, timeLimit, completeContract, failContract, updateTimeRemaining]);
 
-  useGameLoop(update, !isPaused);
+  const isPlaying = gamePhase === 'playing' && !gameEndedRef.current;
+  useGameLoop(update, isPlaying);
 
   const allImagesLoaded = sidewalkImg !== null && crowdImages.some(img => img !== null);
 

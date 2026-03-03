@@ -1,0 +1,178 @@
+import React from 'react';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { GameColors } from '@/constants/colors';
+import { useGameState } from '@/contexts/GameStateContext';
+
+export default function GameOverScreen() {
+  const { contractsCompleted, totalScore, startRun, returnToMenu } = useGameState();
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.scanlineOverlay} />
+
+      <View style={styles.headerSection}>
+        <Ionicons name="skull-outline" size={48} color={GameColors.accentRed} />
+        <Text style={styles.title}>MISSION FAILED</Text>
+        <View style={styles.headerLine} />
+        <Text style={styles.subtitle}>OPERATION TERMINATED</Text>
+      </View>
+
+      <View style={styles.summaryPanel}>
+        <Text style={styles.panelHeader}>RUN SUMMARY</Text>
+        <View style={styles.divider} />
+
+        <View style={styles.statRow}>
+          <Text style={styles.statLabel}>CONTRACTS COMPLETED</Text>
+          <Text style={styles.statValue}>{contractsCompleted}</Text>
+        </View>
+
+        <View style={styles.statRow}>
+          <Text style={styles.statLabel}>TOTAL SCORE</Text>
+          <Text style={[styles.statValue, { color: GameColors.cashGreen }]}>
+            {totalScore.toLocaleString()}
+          </Text>
+        </View>
+
+        <View style={styles.statRow}>
+          <Text style={styles.statLabel}>FAILURES</Text>
+          <Text style={[styles.statValue, { color: GameColors.accentRed }]}>3</Text>
+        </View>
+      </View>
+
+      <View style={styles.actions}>
+        <Pressable
+          style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed]}
+          onPress={startRun}
+        >
+          <Ionicons name="reload" size={20} color={GameColors.background} />
+          <Text style={styles.primaryButtonText}>TRY AGAIN</Text>
+        </Pressable>
+
+        <Pressable
+          style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}
+          onPress={returnToMenu}
+        >
+          <Ionicons name="home-outline" size={20} color={GameColors.textSecondary} />
+          <Text style={styles.secondaryButtonText}>MAIN MENU</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: GameColors.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  scanlineOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255, 0, 0, 0.03)',
+  },
+  headerSection: {
+    alignItems: 'center',
+    marginBottom: 40,
+  },
+  title: {
+    fontSize: 36,
+    fontWeight: '900' as const,
+    color: GameColors.accentRed,
+    letterSpacing: 4,
+    marginTop: 12,
+  },
+  headerLine: {
+    width: 200,
+    height: 2,
+    backgroundColor: GameColors.accentRed,
+    marginVertical: 12,
+    opacity: 0.6,
+  },
+  subtitle: {
+    fontSize: 14,
+    fontWeight: '600' as const,
+    color: GameColors.textMuted,
+    letterSpacing: 6,
+  },
+  summaryPanel: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: GameColors.uiPanelBg,
+    borderWidth: 1,
+    borderColor: GameColors.uiPanelBorder,
+    borderRadius: 4,
+    padding: 20,
+    marginBottom: 40,
+  },
+  panelHeader: {
+    fontSize: 12,
+    fontWeight: '700' as const,
+    color: GameColors.textSecondary,
+    letterSpacing: 3,
+    textAlign: 'center',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: GameColors.uiPanelBorder,
+    marginVertical: 14,
+  },
+  statRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  statLabel: {
+    fontSize: 12,
+    fontWeight: '600' as const,
+    color: GameColors.textMuted,
+    letterSpacing: 1,
+  },
+  statValue: {
+    fontSize: 20,
+    fontWeight: '800' as const,
+    color: GameColors.textPrimary,
+  },
+  actions: {
+    width: '100%',
+    maxWidth: 320,
+    gap: 12,
+  },
+  primaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: GameColors.accentRed,
+    paddingVertical: 16,
+    borderRadius: 4,
+  },
+  primaryButtonText: {
+    fontSize: 16,
+    fontWeight: '800' as const,
+    color: GameColors.background,
+    letterSpacing: 2,
+  },
+  secondaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: GameColors.hudBorder,
+    paddingVertical: 14,
+    borderRadius: 4,
+  },
+  secondaryButtonText: {
+    fontSize: 14,
+    fontWeight: '700' as const,
+    color: GameColors.textSecondary,
+    letterSpacing: 2,
+  },
+  buttonPressed: {
+    opacity: 0.7,
+  },
+});

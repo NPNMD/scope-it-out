@@ -5,6 +5,11 @@ import { useInput } from '@/contexts/InputContext';
 import { useGameState } from '@/contexts/GameStateContext';
 import DossierCard from '@/components/hud/DossierCard';
 import TouchControls from '@/components/hud/TouchControls';
+import TitleScreen from '@/components/screens/TitleScreen';
+import BriefingScreen from '@/components/screens/BriefingScreen';
+import ResultsScreen from '@/components/screens/ResultsScreen';
+import GameOverScreen from '@/components/screens/GameOverScreen';
+import SettingsScreen from '@/components/screens/SettingsScreen';
 import { GameColors } from '@/constants/colors';
 import { ScopeState } from '@/engine/scopePhysics';
 
@@ -44,16 +49,33 @@ function BreathMeter({ scopeState }: { scopeState: ScopeState }) {
   );
 }
 
+function TimerDisplay({ timeRemaining }: { timeRemaining: number }) {
+  const minutes = Math.floor(timeRemaining / 60);
+  const seconds = Math.floor(timeRemaining % 60);
+  const isLow = timeRemaining <= 15;
+
+  return (
+    <View style={timerStyles.container}>
+      <Text style={[timerStyles.text, isLow && timerStyles.textLow]}>
+        {minutes}:{seconds.toString().padStart(2, '0')}
+      </Text>
+    </View>
+  );
+}
+
 function GameHUDOverlay() {
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
-  const { scopeState, targetIndex } = useGameState();
+  const { scopeState, targetIndex, timeRemaining } = useGameState();
 
   return (
     <View style={[styles.hudOverlay, { pointerEvents: 'box-none' }]}>
       <View style={[styles.topHud, { top: topInset + 12, pointerEvents: 'box-none' }]}>
         <View style={styles.dossierCorner}>
           <DossierCard targetIndex={targetIndex} />
+        </View>
+        <View style={styles.topCenter}>
+          <TimerDisplay timeRemaining={timeRemaining} />
         </View>
         <BreathMeter scopeState={scopeState} />
       </View>
@@ -62,7 +84,7 @@ function GameHUDOverlay() {
   );
 }
 
-export default function GameScreen() {
+function PlayingScreen() {
   const { panResponder } = useInput();
 
   if (Platform.OS === 'web') {
@@ -90,6 +112,27 @@ export default function GameScreen() {
       <GameHUDOverlay />
     </View>
   );
+}
+
+export default function GameScreen() {
+  const { gamePhase } = useGameState();
+
+  switch (gamePhase) {
+    case 'menu':
+      return <TitleScreen />;
+    case 'briefing':
+      return <BriefingScreen />;
+    case 'playing':
+      return <PlayingScreen />;
+    case 'results':
+      return <ResultsScreen />;
+    case 'gameover':
+      return <GameOverScreen />;
+    case 'settings':
+      return <SettingsScreen />;
+    default:
+      return <TitleScreen />;
+  }
 }
 
 const styles = StyleSheet.create({
@@ -120,6 +163,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
+  topCenter: {
+    alignItems: 'center',
+  },
   dossierCorner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -141,5 +187,25 @@ const breathStyles = StyleSheet.create({
   fill: {
     height: '100%',
     borderRadius: 3,
+  },
+});
+
+const timerStyles = StyleSheet.create({
+  container: {
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: GameColors.hudBorder,
+  },
+  text: {
+    color: GameColors.textPrimary,
+    fontSize: 18,
+    fontWeight: '700' as const,
+    fontVariant: ['tabular-nums'] as any,
+  },
+  textLow: {
+    color: GameColors.breathDepleted,
   },
 });

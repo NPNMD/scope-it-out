@@ -15,24 +15,30 @@
 ## Key Files
 - `GDD.md` — Full Game Design Document (adapted for Replit/Expo stack)
 - `ROADMAP.md` — Development roadmap with phases
-- `app/(tabs)/index.tsx` — Game screen with HUD overlays (dossier, breath meter, touch controls)
+- `app/(tabs)/index.tsx` — Game screen with phase-based screen switching (menu/briefing/playing/results/gameover/settings)
 - `app/_layout.tsx` — Root layout with providers (Input, GameState, Query)
-- `components/game/GameCanvas.tsx` — Main Skia Canvas with scope, hit detection, splats, screen shake
-- `components/game/EnvironmentRenderer.tsx` — Grayscale tiled city environment
-- `components/game/NpcLayer.tsx` — NPC sprite rendering with spritesheet animation + grayscale toggle
-- `components/game/ScopeOverlay.tsx` — Split into ScopeVignette + ScopeCrosshair; exports getScopeRadius/getScopeMagnification
+- `components/game/GameCanvas.tsx` — Main Skia Canvas with scope, hit detection, splats, screen shake, contract timer, win/lose detection
+- `components/game/EnvironmentRenderer.tsx` — Grayscale tiled city environment with viewport culling
+- `components/game/NpcLayer.tsx` — NPC sprite rendering with spritesheet animation, grayscale toggle, viewport culling
+- `components/game/ScopeOverlay.tsx` — ScopeVignette + ScopeCrosshair; exports getScopeRadius/getScopeMagnification
 - `components/game/SplatEffect.tsx` — Blood splat decals, screen shake, haptic feedback
 - `components/hud/DossierCard.tsx` — Target portrait thumbnail + expandable modal with descriptors
-- `components/hud/TouchControls.tsx` — Mobile buttons (fire, breath hold, zoom) + web keyboard hints
-- `contexts/InputContext.tsx` — Abstract input system (touch PanResponder + web keyboard/mouse)
-- `contexts/GameStateContext.tsx` — Shared game state (scope state, target index) via context
+- `components/hud/TouchControls.tsx` — Mobile buttons (fire, breath hold, zoom) + web keyboard hints (WASD pan)
+- `components/screens/TitleScreen.tsx` — Main menu with animated tactical UI, Start Mission + Settings buttons
+- `components/screens/BriefingScreen.tsx` — Contract briefing with target dossier, difficulty, time limit, reward
+- `components/screens/ResultsScreen.tsx` — Post-contract stats: outcome, rating (S/A/B/C/F), score, accuracy
+- `components/screens/GameOverScreen.tsx` — Run failed screen with summary, Try Again + Main Menu
+- `components/screens/SettingsScreen.tsx` — Sensitivity slider with AsyncStorage persistence
+- `contexts/InputContext.tsx` — Abstract input system (touch PanResponder + web keyboard/mouse + WASD panning + sensitivity persistence)
+- `contexts/GameStateContext.tsx` — Full game state machine: gamePhase transitions, contract management, scoring, time tracking
+- `engine/contractManager.ts` — Contract generation with difficulty scaling, scoring/rating calculation
 - `engine/gameLoop.ts` — 60fps requestAnimationFrame loop
 - `engine/camera.ts` — 480x270 internal resolution, scaling/letterboxing, world<->screen transforms
-- `engine/npcManager.ts` — NPC spawning, waypoint movement, flee/scatter AI states
+- `engine/npcManager.ts` — NPC spawning, path-network movement, flee/scatter AI states
 - `engine/scopePhysics.ts` — Perlin noise sway, breath hold (3s stamina, 70% reduction), zoom
 - `engine/hitDetection.ts` — Point-in-rect collision, z-ordered front-to-back
 - `engine/spriteSheet.ts` — Frame extraction from spritesheets (32x32 frames, 3x render scale)
-- `engine/assetRegistry.ts` — Typed asset registry + target names/descriptors
+- `engine/assetRegistry.ts` — Typed asset registry + target names/descriptors (10 targets)
 - `engine/levelLayout.ts` — Procedural city grid generator (2496x1920 world, 12 blocks, road grid, path network)
 - `lib/perlin.ts` — 2D Perlin noise for crosshair sway
 - `tools/retrodiffusion/` — Offline asset generation scripts
@@ -54,14 +60,20 @@
 - Scope overlay uses EvenOdd fill path for vignette (dark rect with circle hole)
 - Scope magnification: world rendered twice — normal (dimmed outside scope) + magnified inside scope circle (1.8x at zoom 1, 2.6x at zoom 2)
 - Target NPC rendered 12% larger (TARGET_SCALE_BOOST=1.12) with subtle brightness boost in grayscale matrix for visual distinction
-- Input abstracted through InputContext: touch (PanResponder + buttons) and web (mouse + keyboard)
+- Input abstracted through InputContext: touch (PanResponder + buttons) and web (mouse + keyboard + WASD)
 - Camera position driven by scope pan; crosshair world pos = camera + viewport center + sway
+- Game state machine: menu → briefing → playing → results → next contract OR gameover (3 failures)
+- Contract system: 10 targets cycling, difficulty scales (crowd density 60→120, time limit 90→40s, reward 1000→3250+)
+- Scoring: base reward + time bonus (30%) + accuracy bonus (50% for one-shot) - civilian penalty (500 each)
+- Rating: S (1 shot, fast) / A (2 shots, good time) / B (≤4 shots) / C (many shots or 1-2 civs) / F (fail or 3+ civs)
+- Escape detection: snapshot fleeing state before NPC update, check if target transitioned to dead after update
 
 ## Phase Status
 - Phase 1 (Asset Generation): COMPLETE — 63 assets via RetroDiffusion
 - Phase 2 (Core Engine): COMPLETE — Canvas, environment, NPCs rendering, CanvasKit WASM loading
 - Phase 3 (Core Gameplay): COMPLETE — Scope, input, hit detection, color shatter, dossier, touch controls
-- Phase 4+ (HUD/Game State, Menus, etc.): NOT STARTED
+- Phase 4 (Game State & Contracts): COMPLETE — Contract system, scoring, win/lose, screen transitions
+- Phase 5 (Menus & Polish): COMPLETE — Title screen, briefing, results, game over, settings, timer HUD
 
 ## Platform Targets
 - iOS: Expo native build via EAS
@@ -76,3 +88,5 @@
 - WebGL test tools (Playwright headless) cannot screenshot WebGL canvas content
 - Android bundling shows canvaskit-wasm "fs" error — expected, only affects native bundling (not web)
 - Use `style.pointerEvents` instead of `pointerEvents` prop (React Native Web deprecation)
+- WASD/Arrow keys for panning (no mouse capture needed); keys tracked via Set in InputContext
+- Settings sensitivity persisted in AsyncStorage at @scope_it_out_sensitivity

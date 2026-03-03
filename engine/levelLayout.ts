@@ -96,7 +96,7 @@ export function isRoadTile(layout: LevelLayout, tileX: number, tileY: number): b
   return false;
 }
 
-function generateCityGrid(): LevelLayout {
+export function generateCityGrid(targetIndex: number = 0): LevelLayout {
   const TILE = 96;
   const BLOCK_W = 384;
   const BLOCK_H = 384;
@@ -258,7 +258,7 @@ function generateCityGrid(): LevelLayout {
     pathNodes,
     pathSegments,
     crowdDensity: 60,
-    targetSpriteIndex: 0,
+    targetSpriteIndex: targetIndex,
     decoySpriteIndices: [0, 1],
   };
 }

@@ -9,6 +9,7 @@ import React, {
   ReactNode,
 } from 'react';
 import { Platform, PanResponder, GestureResponderEvent, PanResponderGestureState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   InputState,
   createInputState,
@@ -33,9 +34,12 @@ interface InputContextValue {
   onZoomToggle: () => void;
   consumePanDelta: () => { dx: number; dy: number };
   consumeFire: () => boolean;
+  setSensitivity: (value: number) => void;
 }
 
 const InputContext = createContext<InputContextValue | null>(null);
+
+const SENSITIVITY_STORAGE_KEY = '@scope_it_out_sensitivity';
 
 export function InputProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef<InputState>(createInputState());
@@ -47,6 +51,25 @@ export function InputProvider({ children }: { children: ReactNode }) {
   const updateState = useCallback((updater: (s: InputState) => InputState) => {
     stateRef.current = updater(stateRef.current);
     setInputState(stateRef.current);
+  }, []);
+
+  useEffect(() => {
+    AsyncStorage.getItem(SENSITIVITY_STORAGE_KEY).then(val => {
+      if (val !== null) {
+        const parsed = parseFloat(val);
+        if (!isNaN(parsed)) {
+          stateRef.current = { ...stateRef.current, sensitivity: parsed };
+          setInputState(stateRef.current);
+        }
+      }
+    }).catch(() => {});
+  }, []);
+
+  const setSensitivity = useCallback((value: number) => {
+    const clamped = Math.max(0.5, Math.min(2.0, value));
+    stateRef.current = { ...stateRef.current, sensitivity: clamped };
+    setInputState(stateRef.current);
+    AsyncStorage.setItem(SENSITIVITY_STORAGE_KEY, clamped.toString()).catch(() => {});
   }, []);
 
   const panResponder = useMemo(
@@ -201,6 +224,7 @@ export function InputProvider({ children }: { children: ReactNode }) {
       onZoomToggle,
       consumePanDelta,
       consumeFire,
+      setSensitivity,
     }),
     [
       inputState,
@@ -212,6 +236,7 @@ export function InputProvider({ children }: { children: ReactNode }) {
       onZoomToggle,
       consumePanDelta,
       consumeFire,
+      setSensitivity,
     ]
   );
 
