@@ -123,10 +123,26 @@ export function generateCityGrid(targetIndex: number = 0): LevelLayout {
     'building-apartment-01',
     'building-office-01',
     'building-shop-01',
+    'building-apartment-02',
+    'building-office-02',
+    'building-shop-02',
+    'building-apartment-03',
+    'building-office-03',
+    'building-shop-03',
   ];
+
+  const treeAssets = ['prop-tree', 'prop-tree-02', 'prop-tree-03'];
+  const carAssets = ['prop-car-01', 'prop-car-02', 'prop-car-03', 'prop-car-04'];
+  const streetProps = ['prop-bench', 'prop-lamppost', 'prop-dumpster', 'prop-newsstand'];
 
   const buildings: PropPlacement[] = [];
   const props: PropPlacement[] = [];
+
+  let propSeed = 0;
+  function seededRandom() {
+    propSeed = (propSeed * 1103515245 + 12345) & 0x7fffffff;
+    return propSeed / 0x7fffffff;
+  }
 
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -142,10 +158,17 @@ export function generateCityGrid(targetIndex: number = 0): LevelLayout {
         height: BLOCK_H,
       });
 
-      props.push({ assetKey: 'prop-tree', x: bx - 56, y: by + 40, width: 48, height: 64 });
-      props.push({ assetKey: 'prop-tree', x: bx - 56, y: by + BLOCK_H - 100, width: 48, height: 64 });
-      props.push({ assetKey: 'prop-tree', x: bx + BLOCK_W + 8, y: by + 40, width: 48, height: 64 });
-      props.push({ assetKey: 'prop-tree', x: bx + BLOCK_W + 8, y: by + BLOCK_H - 100, width: 48, height: 64 });
+      const tl = treeAssets[(r * COLS + c) % treeAssets.length];
+      const tr = treeAssets[(r * COLS + c + 1) % treeAssets.length];
+      const bl = treeAssets[(r * COLS + c + 2) % treeAssets.length];
+      const br = treeAssets[(r + c) % treeAssets.length];
+      props.push({ assetKey: tl, x: bx - 56, y: by + 40, width: 48, height: 64 });
+      props.push({ assetKey: bl, x: bx - 56, y: by + BLOCK_H - 100, width: 48, height: 64 });
+      props.push({ assetKey: tr, x: bx + BLOCK_W + 8, y: by + 40, width: 48, height: 64 });
+      props.push({ assetKey: br, x: bx + BLOCK_W + 8, y: by + BLOCK_H - 100, width: 48, height: 64 });
+
+      const sp = streetProps[(r * COLS + c) % streetProps.length];
+      props.push({ assetKey: sp, x: bx - 48, y: by + BLOCK_H / 2 - 24, width: 48, height: 48 });
     }
   }
 
@@ -155,12 +178,23 @@ export function generateCityGrid(targetIndex: number = 0): LevelLayout {
       const iy = r * (BLOCK_H + ROAD_W) + ROAD_W / 2;
 
       if (c < COLS && (r + c) % 2 === 0) {
+        const carKey = carAssets[(r * (COLS + 1) + c) % carAssets.length];
         props.push({
-          assetKey: (r + c) % 3 === 0 ? 'prop-car-01' : 'prop-car-02',
+          assetKey: carKey,
           x: ix + 30,
           y: iy + 20,
           width: 48,
           height: 80,
+        });
+      }
+
+      if (r < ROWS && (r + c) % 3 === 0) {
+        props.push({
+          assetKey: 'prop-lamppost',
+          x: ix - 16,
+          y: iy - 32,
+          width: 32,
+          height: 64,
         });
       }
     }
