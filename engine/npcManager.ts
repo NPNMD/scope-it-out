@@ -255,36 +255,37 @@ function generateGridPositions(
   count: number,
 ): Vec2[] {
   const positions: Vec2[] = [];
-  const MARGIN = 120;
-  const SPACING = 140;
-  const BUILDING_MARGIN = 60;
+  const SPACING = 120;
+  const EDGE_PAD = 30;
 
   for (const road of layout.roads) {
-    const startX = road.x + MARGIN;
-    const endX = road.x + road.width - MARGIN;
-    const startY = road.y + MARGIN;
-    const endY = road.y + road.height - MARGIN;
+    const startX = road.x + EDGE_PAD;
+    const endX = road.x + road.width - EDGE_PAD;
+    const startY = road.y + EDGE_PAD;
+    const endY = road.y + road.height - EDGE_PAD;
+
+    if (endX - startX < 40 || endY - startY < 40) continue;
 
     for (let y = startY; y < endY; y += SPACING) {
       for (let x = startX; x < endX; x += SPACING) {
-        const jitterX = (Math.random() - 0.5) * 40;
-        const jitterY = (Math.random() - 0.5) * 40;
+        const jitterX = (Math.random() - 0.5) * 20;
+        const jitterY = (Math.random() - 0.5) * 20;
         const px = x + jitterX;
         const py = y + jitterY;
 
-        let tooCloseToBuilding = false;
+        let insideBuilding = false;
         for (const b of layout.buildings) {
           if (
-            px > b.x - BUILDING_MARGIN &&
-            px < b.x + b.width + BUILDING_MARGIN &&
-            py > b.y - BUILDING_MARGIN &&
-            py < b.y + b.height + BUILDING_MARGIN
+            px > b.x &&
+            px < b.x + b.width &&
+            py > b.y &&
+            py < b.y + b.height
           ) {
-            tooCloseToBuilding = true;
+            insideBuilding = true;
             break;
           }
         }
-        if (!tooCloseToBuilding) {
+        if (!insideBuilding) {
           positions.push({ x: px, y: py });
         }
       }
