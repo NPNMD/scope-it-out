@@ -136,7 +136,7 @@ export function GameCanvas() {
 
   const contractKey = currentContract?.contractIndex ?? -1;
   const targetIndex = currentContract?.targetIndex ?? 0;
-  const crowdDensity = currentContract?.crowdDensity ?? 60;
+  const crowdDensity = currentContract?.crowdDensity ?? 150;
   const timeLimit = currentContract?.timeLimit ?? 90;
 
   const layoutRef = useRef(generateCityGrid(targetIndex));

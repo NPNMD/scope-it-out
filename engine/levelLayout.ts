@@ -133,15 +133,18 @@ export function generateCityGrid(targetIndex: number = 0): LevelLayout {
 
   const treeAssets = ['prop-tree', 'prop-tree-02', 'prop-tree-03'];
   const carAssets = ['prop-car-01', 'prop-car-02', 'prop-car-03', 'prop-car-04'];
-  const streetProps = ['prop-bench', 'prop-lamppost', 'prop-dumpster', 'prop-newsstand'];
+  const streetFurniture = ['prop-bench', 'prop-lamppost', 'prop-dumpster', 'prop-newsstand'];
 
   const buildings: PropPlacement[] = [];
   const props: PropPlacement[] = [];
 
-  let propSeed = 0;
+  let propSeed = 42;
   function seededRandom() {
     propSeed = (propSeed * 1103515245 + 12345) & 0x7fffffff;
     return propSeed / 0x7fffffff;
+  }
+  function pick<T>(arr: T[]): T {
+    return arr[Math.floor(seededRandom() * arr.length)];
   }
 
   for (let r = 0; r < ROWS; r++) {
@@ -149,53 +152,108 @@ export function generateCityGrid(targetIndex: number = 0): LevelLayout {
       const bx = ROAD_W + c * (BLOCK_W + ROAD_W);
       const by = ROAD_W + r * (BLOCK_H + ROAD_W);
 
+      const sizeVariance = Math.floor(seededRandom() * 60) - 30;
+      const bw = BLOCK_W + sizeVariance;
+      const bh = BLOCK_H + sizeVariance;
+      const ox = Math.floor((BLOCK_W - bw) / 2);
+      const oy = Math.floor((BLOCK_H - bh) / 2);
+
       const assetKey = buildingAssets[(r * COLS + c) % buildingAssets.length];
       buildings.push({
         assetKey,
-        x: bx,
-        y: by,
-        width: BLOCK_W,
-        height: BLOCK_H,
+        x: bx + ox,
+        y: by + oy,
+        width: bw,
+        height: bh,
       });
 
-      const tl = treeAssets[(r * COLS + c) % treeAssets.length];
-      const tr = treeAssets[(r * COLS + c + 1) % treeAssets.length];
-      const bl = treeAssets[(r * COLS + c + 2) % treeAssets.length];
-      const br = treeAssets[(r + c) % treeAssets.length];
-      props.push({ assetKey: tl, x: bx - 56, y: by + 40, width: 48, height: 64 });
-      props.push({ assetKey: bl, x: bx - 56, y: by + BLOCK_H - 100, width: 48, height: 64 });
-      props.push({ assetKey: tr, x: bx + BLOCK_W + 8, y: by + 40, width: 48, height: 64 });
-      props.push({ assetKey: br, x: bx + BLOCK_W + 8, y: by + BLOCK_H - 100, width: 48, height: 64 });
+      const treeCount = 3 + Math.floor(seededRandom() * 4);
+      for (let t = 0; t < treeCount; t++) {
+        const side = Math.floor(seededRandom() * 4);
+        let tx: number, ty: number;
+        if (side === 0) {
+          tx = bx - 40 - seededRandom() * 30;
+          ty = by + seededRandom() * BLOCK_H;
+        } else if (side === 1) {
+          tx = bx + BLOCK_W + 8 + seededRandom() * 30;
+          ty = by + seededRandom() * BLOCK_H;
+        } else if (side === 2) {
+          tx = bx + seededRandom() * BLOCK_W;
+          ty = by - 40 - seededRandom() * 30;
+        } else {
+          tx = bx + seededRandom() * BLOCK_W;
+          ty = by + BLOCK_H + 8 + seededRandom() * 30;
+        }
+        props.push({ assetKey: pick(treeAssets), x: tx, y: ty, width: 48, height: 64 });
+      }
 
-      const sp = streetProps[(r * COLS + c) % streetProps.length];
-      props.push({ assetKey: sp, x: bx - 48, y: by + BLOCK_H / 2 - 24, width: 48, height: 48 });
+      const furnitureCount = 2 + Math.floor(seededRandom() * 3);
+      for (let f = 0; f < furnitureCount; f++) {
+        const side = Math.floor(seededRandom() * 4);
+        let fx: number, fy: number;
+        if (side === 0) {
+          fx = bx - 50;
+          fy = by + 40 + seededRandom() * (BLOCK_H - 80);
+        } else if (side === 1) {
+          fx = bx + BLOCK_W + 10;
+          fy = by + 40 + seededRandom() * (BLOCK_H - 80);
+        } else if (side === 2) {
+          fx = bx + 40 + seededRandom() * (BLOCK_W - 80);
+          fy = by - 50;
+        } else {
+          fx = bx + 40 + seededRandom() * (BLOCK_W - 80);
+          fy = by + BLOCK_H + 10;
+        }
+        props.push({ assetKey: pick(streetFurniture), x: fx, y: fy, width: 40, height: 40 });
+      }
+    }
+  }
+
+  for (let c = 0; c <= COLS; c++) {
+    const roadX = c * (BLOCK_W + ROAD_W);
+    const leftLane = roadX + 20;
+    const rightLane = roadX + ROAD_W - 70;
+
+    for (let r = 0; r < ROWS; r++) {
+      const blockTop = ROAD_W + r * (BLOCK_H + ROAD_W);
+      const blockBottom = blockTop + BLOCK_H;
+
+      const carCount = 2 + Math.floor(seededRandom() * 3);
+      for (let i = 0; i < carCount; i++) {
+        const lane = seededRandom() > 0.5 ? leftLane : rightLane;
+        const cy = blockTop + seededRandom() * (blockBottom - blockTop - 80);
+        props.push({ assetKey: pick(carAssets), x: lane, y: cy, width: 48, height: 80 });
+      }
     }
   }
 
   for (let r = 0; r <= ROWS; r++) {
-    for (let c = 0; c <= COLS; c++) {
-      const ix = c * (BLOCK_W + ROAD_W) + ROAD_W / 2;
-      const iy = r * (BLOCK_H + ROAD_W) + ROAD_W / 2;
+    const roadY = r * (BLOCK_H + ROAD_W);
+    const topLane = roadY + 20;
+    const bottomLane = roadY + ROAD_W - 70;
 
-      if (c < COLS && (r + c) % 2 === 0) {
-        const carKey = carAssets[(r * (COLS + 1) + c) % carAssets.length];
-        props.push({
-          assetKey: carKey,
-          x: ix + 30,
-          y: iy + 20,
-          width: 48,
-          height: 80,
-        });
+    for (let c = 0; c < COLS; c++) {
+      const blockLeft = ROAD_W + c * (BLOCK_W + ROAD_W);
+      const blockRight = blockLeft + BLOCK_W;
+
+      const carCount = 1 + Math.floor(seededRandom() * 2);
+      for (let i = 0; i < carCount; i++) {
+        const lane = seededRandom() > 0.5 ? topLane : bottomLane;
+        const cx = blockLeft + seededRandom() * (blockRight - blockLeft - 80);
+        props.push({ assetKey: pick(carAssets), x: cx, y: lane, width: 80, height: 48 });
       }
+    }
+  }
 
-      if (r < ROWS && (r + c) % 3 === 0) {
-        props.push({
-          assetKey: 'prop-lamppost',
-          x: ix - 16,
-          y: iy - 32,
-          width: 32,
-          height: 64,
-        });
+  for (let c = 0; c <= COLS; c++) {
+    const roadCX = c * (BLOCK_W + ROAD_W) + ROAD_W / 2;
+    for (let lp = 0; lp < Math.floor(worldHeight / 300); lp++) {
+      const ly = 100 + lp * 300 + seededRandom() * 60;
+      if (seededRandom() > 0.3) {
+        props.push({ assetKey: 'prop-lamppost', x: roadCX - 60, y: ly, width: 28, height: 56 });
+      }
+      if (seededRandom() > 0.3) {
+        props.push({ assetKey: 'prop-lamppost', x: roadCX + 40, y: ly, width: 28, height: 56 });
       }
     }
   }
@@ -291,7 +349,7 @@ export function generateCityGrid(targetIndex: number = 0): LevelLayout {
     roads,
     pathNodes,
     pathSegments,
-    crowdDensity: 60,
+    crowdDensity: 150,
     targetSpriteIndex: targetIndex,
     decoySpriteIndices: [0, 1],
   };

@@ -56,7 +56,7 @@
 - Web: Uses WithSkiaWeb + React.lazy() to defer Skia imports until CanvasKit is loaded
 - NPC spritesheets: 160x128 (5 cols x 4 rows of 32x32 frames, 4 directional rows)
 - NPCs rendered at 96px (3x scale) with Group clip for frame extraction
-- NPCs are STATIONARY — placed on a spaced grid across road areas, animate in place with random facing direction
+- NPCs are STATIONARY — placed on 80px-spaced grid across road areas (150+ NPCs), animate in place with random facing direction
 - Target is randomly placed among crowd NPCs; no path-based movement for walking state
 - Animation: 3-frame ping-pong at 4fps for idle animation; NPCs only move when scattered/fleeing (after shots)
 - Scope overlay uses EvenOdd fill path for vignette (dark rect with circle hole)
@@ -65,7 +65,7 @@
 - Input abstracted through InputContext: touch (PanResponder + buttons) on all platforms + web (mouse + keyboard + WASD + touch events)
 - Camera position driven by scope pan; crosshair world pos = camera + viewport center + sway
 - Game state machine: menu → briefing → playing → results → next contract OR gameover (3 failures)
-- Contract system: 10 targets cycling, difficulty scales (crowd density 60→120, time limit 90→40s, reward 1000→3250+)
+- Contract system: 10 targets cycling, difficulty scales (crowd density 150→250, time limit 90→40s, reward 1000→3250+)
 - Scoring: base reward + time bonus (30%) + accuracy bonus (50% for one-shot) - civilian penalty (500 each)
 - Rating: S (1 shot, fast) / A (2 shots, good time) / B (≤4 shots) / C (many shots or 1-2 civs) / F (fail or 3+ civs)
 - Escape detection: snapshot fleeing state before NPC update, check if target transitioned to dead after update

@@ -221,7 +221,8 @@ function createStationaryNPC(
   layout: LevelLayout,
   isTarget: boolean = false,
 ): NPC {
-  const dir = Direction.Down;
+  const dirs = [Direction.Down, Direction.Up, Direction.Left, Direction.Right];
+  const dir = dirs[Math.floor(Math.random() * dirs.length)];
 
   return {
     id: `npc-${nextId++}`,
@@ -254,8 +255,8 @@ function generateGridPositions(
   count: number,
 ): Vec2[] {
   const positions: Vec2[] = [];
-  const SPACING = 120;
-  const EDGE_PAD = 30;
+  const SPACING = 80;
+  const EDGE_PAD = 20;
 
   for (const road of layout.roads) {
     const startX = road.x + EDGE_PAD;

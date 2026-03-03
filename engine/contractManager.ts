@@ -25,8 +25,8 @@ export type FailReason = 'escaped' | 'timeout';
 
 const BASE_TIME_LIMIT = 90;
 const MIN_TIME_LIMIT = 40;
-const BASE_CROWD = 60;
-const MAX_CROWD = 120;
+const BASE_CROWD = 150;
+const MAX_CROWD = 250;
 const BASE_REWARD = 1000;
 
 export function generateContract(contractIndex: number): Contract {
