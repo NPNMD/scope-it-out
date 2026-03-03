@@ -28,11 +28,13 @@ export default function BriefingScreen() {
       <View style={styles.dossierCard}>
         <View style={styles.portraitSection}>
           {portraitSource && (
-            <Image
-              source={portraitSource as any}
-              style={styles.portrait}
-              resizeMode="contain"
-            />
+            <View style={styles.portraitClip}>
+              <Image
+                source={portraitSource as any}
+                style={styles.portrait}
+                resizeMode="cover"
+              />
+            </View>
           )}
         </View>
 
@@ -130,9 +132,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     overflow: 'hidden',
   },
-  portrait: {
+  portraitClip: {
     width: 80,
     height: 80,
+    overflow: 'hidden',
+  },
+  portrait: {
+    width: 400,
+    height: 320,
+    marginLeft: 0,
+    marginTop: 0,
   },
   infoSection: {
     flex: 1,
