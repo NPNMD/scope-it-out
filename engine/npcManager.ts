@@ -221,8 +221,7 @@ function createStationaryNPC(
   layout: LevelLayout,
   isTarget: boolean = false,
 ): NPC {
-  const directions = [Direction.Down, Direction.Left, Direction.Right, Direction.Up];
-  const dir = directions[Math.floor(Math.random() * directions.length)];
+  const dir = Direction.Down;
 
   return {
     id: `npc-${nextId++}`,
