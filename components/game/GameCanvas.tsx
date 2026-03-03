@@ -16,7 +16,7 @@ import {
   INTERNAL_WIDTH,
   INTERNAL_HEIGHT,
 } from '@/engine/camera';
-import { NPC, updateNPC, spawnCrowd, spawnTarget, triggerFlee, triggerScatter } from '@/engine/npcManager';
+import { NPC, updateNPC, spawnCrowdAndTarget, triggerFlee, triggerScatter } from '@/engine/npcManager';
 import { getCrowdAssets, getTargetAssets, getEnvAsset, CROWD_COUNT } from '@/engine/assetRegistry';
 import { generateCityGrid } from '@/engine/levelLayout';
 import { ScopeState, createScopeState, updateScopePhysics, toggleZoom as toggleScopeZoom } from '@/engine/scopePhysics';
@@ -48,10 +48,10 @@ export function GameCanvas() {
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
   const availableHeight = deviceHeight - topInset - bottomInset;
-  const { scale, offsetX, offsetY } = getCanvasScale(deviceWidth, availableHeight);
+  const { scale, offsetX, offsetY, viewportW, viewportH } = getCanvasScale(deviceWidth, availableHeight);
 
-  const canvasWidth = INTERNAL_WIDTH * scale;
-  const canvasHeight = INTERNAL_HEIGHT * scale;
+  const canvasWidth = deviceWidth;
+  const canvasHeight = availableHeight;
 
   const crowdAssets = getCrowdAssets();
   const targetAssets = getTargetAssets();
@@ -139,12 +139,10 @@ export function GameCanvas() {
     const layout = generateCityGrid(targetIndex);
     layoutRef.current = layout;
 
-    const crowd = spawnCrowd(crowdDensity, CROWD_COUNT, layout);
-    const target = spawnTarget(targetIndex, layout);
-    npcsRef.current = [...crowd, target];
+    npcsRef.current = spawnCrowdAndTarget(crowdDensity, CROWD_COUNT, targetIndex, layout);
 
-    const cx = layout.worldWidth / 2 - INTERNAL_WIDTH / 2;
-    const cy = layout.worldHeight / 2 - INTERNAL_HEIGHT / 2;
+    const cx = layout.worldWidth / 2 - viewportW / 2;
+    const cy = layout.worldHeight / 2 - viewportH / 2;
     cameraRef.current = { x: cx, y: cy, zoom: 1 };
     scopeRef.current = createScopeState(cx, cy);
     splatsRef.current = [];
@@ -207,7 +205,7 @@ export function GameCanvas() {
       x: scopeRef.current.x,
       y: scopeRef.current.y,
       zoom: scopeRef.current.zoom,
-    }, { width: layout.worldWidth, height: layout.worldHeight });
+    }, { width: layout.worldWidth, height: layout.worldHeight }, viewportW, viewportH);
 
     scopeRef.current.x = cameraRef.current.x;
     scopeRef.current.y = cameraRef.current.y;
@@ -216,8 +214,8 @@ export function GameCanvas() {
     if (fired) {
       shotsFiredRef.current++;
 
-      const crosshairWorldX = cameraRef.current.x + (INTERNAL_WIDTH / 2 + scopeRef.current.swayX) / cameraRef.current.zoom;
-      const crosshairWorldY = cameraRef.current.y + (INTERNAL_HEIGHT / 2 + scopeRef.current.swayY) / cameraRef.current.zoom;
+      const crosshairWorldX = cameraRef.current.x + (viewportW / 2 + scopeRef.current.swayX) / cameraRef.current.zoom;
+      const crosshairWorldY = cameraRef.current.y + (viewportH / 2 + scopeRef.current.swayY) / cameraRef.current.zoom;
       const crosshairWorld = { x: crosshairWorldX, y: crosshairWorldY };
 
       const hitResult = detectHit(crosshairWorld, npcsRef.current);
@@ -271,7 +269,7 @@ export function GameCanvas() {
       updateTimeRemaining(tr);
       setRenderTick(t => t + 1);
     }
-  }, [scale, inputState.isHoldingBreath, inputState.isZoomToggled, timeLimit, completeContract, failContract, updateTimeRemaining]);
+  }, [scale, viewportW, viewportH, inputState.isHoldingBreath, inputState.isZoomToggled, timeLimit, completeContract, failContract, updateTimeRemaining]);
 
   const isPlaying = gamePhase === 'playing' && !gameEndedRef.current;
   useGameLoop(update, isPlaying);
@@ -283,8 +281,8 @@ export function GameCanvas() {
   const shakeOffsetX = screenShake.active ? screenShake.offsetX : 0;
   const shakeOffsetY = screenShake.active ? screenShake.offsetY : 0;
 
-  const centerX = INTERNAL_WIDTH / 2;
-  const centerY = INTERNAL_HEIGHT / 2;
+  const centerX = viewportW / 2;
+  const centerY = viewportH / 2;
   const scopeRadius = getScopeRadius(scopeState.zoom);
   const scopeMag = getScopeMagnification(scopeState.zoom);
 
@@ -296,12 +294,11 @@ export function GameCanvas() {
 
   return (
     <View style={[styles.container, { backgroundColor: GameColors.background }]}>
-      <View style={{ height: topInset + offsetY }} />
+      <View style={{ height: topInset }} />
       <Canvas
         style={{
           width: canvasWidth,
           height: canvasHeight,
-          marginLeft: offsetX,
         }}
       >
         <Rect x={0} y={0} width={canvasWidth} height={canvasHeight} color="#1a1a2e" />
@@ -316,6 +313,8 @@ export function GameCanvas() {
                 layout={layout}
                 images={envImages}
                 camera={camera}
+                viewportW={viewportW}
+                viewportH={viewportH}
               />
 
               <NpcLayer
@@ -323,6 +322,8 @@ export function GameCanvas() {
                 crowdImages={crowdImages}
                 targetImages={targetImagesList}
                 camera={camera}
+                viewportW={viewportW}
+                viewportH={viewportH}
               />
 
               <SplatLayer decals={splatDecals} />
@@ -331,10 +332,12 @@ export function GameCanvas() {
             <ScopeVignette
               scopeState={scopeState}
               canvasScale={scale}
+              viewportW={viewportW}
+              viewportH={viewportH}
             />
 
             <Group clip={scopeClip}>
-              <Rect x={0} y={0} width={INTERNAL_WIDTH} height={INTERNAL_HEIGHT} color="#1a1a2e" />
+              <Rect x={0} y={0} width={viewportW} height={viewportH} color="#1a1a2e" />
               <Group transform={[
                 { translateX: shakeOffsetX },
                 { translateY: shakeOffsetY },
@@ -350,6 +353,8 @@ export function GameCanvas() {
                   layout={layout}
                   images={envImages}
                   camera={camera}
+                  viewportW={viewportW}
+                  viewportH={viewportH}
                 />
 
                 <NpcLayer
@@ -357,6 +362,8 @@ export function GameCanvas() {
                   crowdImages={crowdImages}
                   targetImages={targetImagesList}
                   camera={camera}
+                  viewportW={viewportW}
+                  viewportH={viewportH}
                 />
 
                 <SplatLayer decals={splatDecals} />
@@ -366,6 +373,8 @@ export function GameCanvas() {
             <ScopeCrosshair
               scopeState={scopeState}
               canvasScale={scale}
+              viewportW={viewportW}
+              viewportH={viewportH}
             />
           </Group>
         )}

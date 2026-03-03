@@ -18,10 +18,12 @@ export function createCamera(): Camera {
 
 export function clampCamera(
   camera: Camera,
-  worldBounds: WorldBounds
+  worldBounds: WorldBounds,
+  viewportW: number = INTERNAL_WIDTH,
+  viewportH: number = INTERNAL_HEIGHT
 ): Camera {
-  const viewW = INTERNAL_WIDTH / camera.zoom;
-  const viewH = INTERNAL_HEIGHT / camera.zoom;
+  const viewW = viewportW / camera.zoom;
+  const viewH = viewportH / camera.zoom;
 
   const minX = -(viewW / 2);
   const minY = -(viewH / 2);
@@ -63,13 +65,10 @@ export function screenToWorld(
 export function getCanvasScale(
   deviceWidth: number,
   deviceHeight: number
-): { scale: number; offsetX: number; offsetY: number } {
-  const scaleX = deviceWidth / INTERNAL_WIDTH;
-  const scaleY = deviceHeight / INTERNAL_HEIGHT;
-  const scale = Math.min(scaleX, scaleY);
+): { scale: number; offsetX: number; offsetY: number; viewportW: number; viewportH: number } {
+  const scale = deviceWidth / INTERNAL_WIDTH;
+  const viewportW = INTERNAL_WIDTH;
+  const viewportH = deviceHeight / scale;
 
-  const offsetX = (deviceWidth - INTERNAL_WIDTH * scale) / 2;
-  const offsetY = (deviceHeight - INTERNAL_HEIGHT * scale) / 2;
-
-  return { scale, offsetX, offsetY };
+  return { scale, offsetX: 0, offsetY: 0, viewportW, viewportH };
 }

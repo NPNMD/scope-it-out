@@ -40,6 +40,8 @@ interface NpcLayerProps {
   crowdImages: (SkImage | null)[];
   targetImages: (SkImage | null)[];
   camera: Camera;
+  viewportW?: number;
+  viewportH?: number;
 }
 
 function NpcSprite({
@@ -88,7 +90,10 @@ function NpcSprite({
   );
 }
 
-export function NpcLayer({ npcs, crowdImages, targetImages, camera }: NpcLayerProps) {
+export function NpcLayer({ npcs, crowdImages, targetImages, camera, viewportW, viewportH }: NpcLayerProps) {
+  const vw = viewportW ?? INTERNAL_WIDTH;
+  const vh = viewportH ?? INTERNAL_HEIGHT;
+
   const crowdKey = crowdImages.map(img => img ? 1 : 0).join('');
   const spriteSheets = useMemo(() => {
     return crowdImages.map(img => img ? parseSpriteSheet(img) : null);
@@ -101,9 +106,9 @@ export function NpcLayer({ npcs, crowdImages, targetImages, camera }: NpcLayerPr
 
   const cullMargin = 200;
   const viewLeft = camera.x - cullMargin;
-  const viewRight = camera.x + INTERNAL_WIDTH + cullMargin;
+  const viewRight = camera.x + vw + cullMargin;
   const viewTop = camera.y - cullMargin;
-  const viewBottom = camera.y + INTERNAL_HEIGHT + cullMargin;
+  const viewBottom = camera.y + vh + cullMargin;
 
   const npcElements: React.ReactElement[] = [];
 

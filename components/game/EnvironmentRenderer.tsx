@@ -23,9 +23,11 @@ interface EnvironmentRendererProps {
   layout: LevelLayout;
   images: Record<string, SkImage | null>;
   camera: Camera;
+  viewportW?: number;
+  viewportH?: number;
 }
 
-export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({ layout, images, camera }: EnvironmentRendererProps) {
+export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({ layout, images, camera, viewportW, viewportH }: EnvironmentRendererProps) {
   const { worldWidth, worldHeight, tileSize, buildings, props: levelProps } = layout;
 
   const sidewalkImg = images['tileset-sidewalk'];
@@ -47,8 +49,10 @@ export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({ lay
   const margin = 192;
   const startTX = Math.max(0, Math.floor((camera.x - margin) / tileSize));
   const startTY = Math.max(0, Math.floor((camera.y - margin) / tileSize));
-  const endTX = Math.min(tilesX, Math.ceil((camera.x + INTERNAL_WIDTH + margin) / tileSize));
-  const endTY = Math.min(tilesY, Math.ceil((camera.y + INTERNAL_HEIGHT + margin) / tileSize));
+  const vw = viewportW ?? INTERNAL_WIDTH;
+  const vh = viewportH ?? INTERNAL_HEIGHT;
+  const endTX = Math.min(tilesX, Math.ceil((camera.x + vw + margin) / tileSize));
+  const endTY = Math.min(tilesY, Math.ceil((camera.y + vh + margin) / tileSize));
 
   const groundTiles: React.ReactElement[] = [];
   for (let ty = startTY; ty < endTY; ty++) {
@@ -74,9 +78,9 @@ export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({ lay
   }
 
   const viewLeft = camera.x - margin;
-  const viewRight = camera.x + INTERNAL_WIDTH + margin;
+  const viewRight = camera.x + vw + margin;
   const viewTop = camera.y - margin;
-  const viewBottom = camera.y + INTERNAL_HEIGHT + margin;
+  const viewBottom = camera.y + vh + margin;
 
   const buildingElements: React.ReactElement[] = [];
   for (const b of buildings) {

@@ -45,8 +45,9 @@
 - `server/index.ts` — Express backend with /canvaskit/:fileName route for WASM serving
 
 ## Architecture Notes
-- Game world renders on a Skia Canvas at 480x270 internal resolution, scaled to fill screen; world is 2496x1920 (~5x viewport)
-- Viewport culling: EnvironmentRenderer, NpcLayer, and props only render elements near the camera (192-200px margin)
+- Game world renders on a Skia Canvas at 480xDynamic internal resolution, scaled to fill screen width; viewport height adapts to device aspect ratio
+- Canvas fills entire available screen (no letterboxing); getCanvasScale returns dynamic viewportW/viewportH
+- Viewport culling: EnvironmentRenderer, NpcLayer, and props only render elements near the camera (192-200px margin); accept dynamic viewportW/viewportH
 - UI (HUD, menus, shops) is standard React Native above the canvas — always full color
 - Grayscale applied per-sprite via Skia ColorMatrix; toggled off on target hit (color reveal)
 - All game assets are pre-generated and bundled as static PNGs (63 assets)
@@ -55,12 +56,13 @@
 - Web: Uses WithSkiaWeb + React.lazy() to defer Skia imports until CanvasKit is loaded
 - NPC spritesheets: 160x128 (5 cols x 4 rows of 32x32 frames, 4 directional rows)
 - NPCs rendered at 96px (3x scale) with Group clip for frame extraction
-- NPC path network: PathNodes + PathSegments define walkable routes (streets, sidewalks); NPCs generate waypoints along connected nodes
-- Animation: 3-frame ping-pong at 4fps for smooth walk cycles; NPCs auto-generate new routes when path completes
+- NPCs are STATIONARY — placed on a spaced grid across road areas, animate in place with random facing direction
+- Target is randomly placed among crowd NPCs; no path-based movement for walking state
+- Animation: 3-frame ping-pong at 4fps for idle animation; NPCs only move when scattered/fleeing (after shots)
 - Scope overlay uses EvenOdd fill path for vignette (dark rect with circle hole)
 - Scope magnification: world rendered twice — normal (dimmed outside scope) + magnified inside scope circle (1.8x at zoom 1, 2.6x at zoom 2)
 - Target NPC rendered 12% larger (TARGET_SCALE_BOOST=1.12) with subtle brightness boost in grayscale matrix for visual distinction
-- Input abstracted through InputContext: touch (PanResponder + buttons) and web (mouse + keyboard + WASD)
+- Input abstracted through InputContext: touch (PanResponder + buttons) on all platforms + web (mouse + keyboard + WASD + touch events)
 - Camera position driven by scope pan; crosshair world pos = camera + viewport center + sway
 - Game state machine: menu → briefing → playing → results → next contract OR gameover (3 failures)
 - Contract system: 10 targets cycling, difficulty scales (crowd density 60→120, time limit 90→40s, reward 1000→3250+)

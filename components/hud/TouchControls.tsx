@@ -37,10 +37,6 @@ export default function TouchControls() {
     inputState,
   } = useInput();
 
-  if (Platform.OS === 'web') {
-    return <WebKeyHints />;
-  }
-
   return (
     <View style={[styles.container, { pointerEvents: 'box-none' }]}>
       <View style={[styles.leftGroup, { pointerEvents: 'box-none' }]}>
