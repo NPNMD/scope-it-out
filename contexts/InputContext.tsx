@@ -18,6 +18,7 @@ import {
   setBreathHold,
   setFiring,
   toggleZoom,
+  toggleScope,
   KEY_BINDINGS,
   PAN_KEY_BINDINGS,
   PAN_SPEED,
@@ -32,6 +33,7 @@ interface InputContextValue {
   onFire: () => void;
   onFireEnd: () => void;
   onZoomToggle: () => void;
+  onScopeToggle: () => void;
   consumePanDelta: () => { dx: number; dy: number };
   consumeFire: () => boolean;
   setSensitivity: (value: number) => void;
@@ -118,6 +120,10 @@ export function InputProvider({ children }: { children: ReactNode }) {
     updateState((s) => toggleZoom(s));
   }, [updateState]);
 
+  const onScopeToggle = useCallback(() => {
+    updateState((s) => toggleScope(s));
+  }, [updateState]);
+
   const consumePanDelta = useCallback(() => {
     const dirs = heldDirections.current;
     if (dirs.size > 0) {
@@ -155,6 +161,10 @@ export function InputProvider({ children }: { children: ReactNode }) {
       if (action === 'breathHold') {
         if (!e.repeat) {
           updateState((s) => setBreathHold(s, true));
+        }
+      } else if (action === 'scopeToggle') {
+        if (!e.repeat) {
+          updateState((s) => toggleScope(s));
         }
       } else if (action === 'zoomToggle') {
         if (!e.repeat) {
@@ -248,6 +258,7 @@ export function InputProvider({ children }: { children: ReactNode }) {
       onFire,
       onFireEnd,
       onZoomToggle,
+      onScopeToggle,
       consumePanDelta,
       consumeFire,
       setSensitivity,
@@ -260,6 +271,7 @@ export function InputProvider({ children }: { children: ReactNode }) {
       onFire,
       onFireEnd,
       onZoomToggle,
+      onScopeToggle,
       consumePanDelta,
       consumeFire,
       setSensitivity,

@@ -105,10 +105,12 @@ export function NpcLayer({ npcs, crowdImages, targetImages, camera, viewportW, v
   }, [targetKey]);
 
   const cullMargin = 200;
+  const effectiveVW = vw / (camera.zoom || 1);
+  const effectiveVH = vh / (camera.zoom || 1);
   const viewLeft = camera.x - cullMargin;
-  const viewRight = camera.x + vw + cullMargin;
+  const viewRight = camera.x + effectiveVW + cullMargin;
   const viewTop = camera.y - cullMargin;
-  const viewBottom = camera.y + vh + cullMargin;
+  const viewBottom = camera.y + effectiveVH + cullMargin;
 
   const npcElements: React.ReactElement[] = [];
 

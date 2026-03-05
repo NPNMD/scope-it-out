@@ -59,11 +59,14 @@
 - NPCs are STATIONARY — placed on 80px-spaced grid across road areas (150+ NPCs), animate in place with random facing direction
 - Target is randomly placed among crowd NPCs; no path-based movement for walking state
 - Animation: 3-frame ping-pong at 4fps for idle animation; NPCs only move when scattered/fleeing (after shots)
+- Scope toggle system: game starts in MAP VIEW (0.18x zoom, full city visible), press Z / tap scope button to enter SCOPE VIEW (vignette + magnified crosshair)
+- Fire and breath buttons only appear when scope is active; firing is blocked in map view
 - Scope overlay uses EvenOdd fill path for vignette (dark rect with circle hole)
 - Scope magnification: world rendered twice — normal (dimmed outside scope) + magnified inside scope circle (1.8x at zoom 1, 2.6x at zoom 2)
+- Camera/scope sync: toggling scope ON syncs scope position to current map camera position (no jumping)
 - Target NPC rendered 12% larger (TARGET_SCALE_BOOST=1.12) with subtle brightness boost in grayscale matrix for visual distinction
 - Input abstracted through InputContext: touch (PanResponder + buttons) on all platforms + web (mouse + keyboard + WASD + touch events)
-- Camera position driven by scope pan; crosshair world pos = camera + viewport center + sway
+- Camera position driven by scope pan (scope on) or map pan (scope off); crosshair world pos = camera + viewport center + sway
 - Game state machine: menu → briefing → playing → results → next contract OR gameover (3 failures)
 - Contract system: 10 targets cycling, difficulty scales (crowd density 150→250, time limit 90→40s, reward 1000→3250+)
 - Scoring: base reward + time bonus (30%) + accuracy bonus (50% for one-shot) - civilian penalty (500 each)

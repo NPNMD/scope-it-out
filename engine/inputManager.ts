@@ -6,10 +6,11 @@ export interface InputState {
   isHoldingBreath: boolean;
   isFiring: boolean;
   isZoomToggled: boolean;
+  isScopeActive: boolean;
   sensitivity: number;
 }
 
-export type InputAction = 'scopePan' | 'breathHold' | 'fire' | 'zoomToggle';
+export type InputAction = 'scopePan' | 'breathHold' | 'fire' | 'zoomToggle' | 'scopeToggle';
 
 const DEFAULT_SENSITIVITY: Record<string, number> = {
   ios: 1.4,
@@ -28,6 +29,7 @@ export function createInputState(): InputState {
     isHoldingBreath: false,
     isFiring: false,
     isZoomToggled: false,
+    isScopeActive: false,
     sensitivity: getDefaultSensitivity(),
   };
 }
@@ -64,11 +66,15 @@ export function toggleZoom(state: InputState): InputState {
   return { ...state, isZoomToggled: !state.isZoomToggled };
 }
 
+export function toggleScope(state: InputState): InputState {
+  return { ...state, isScopeActive: !state.isScopeActive };
+}
+
 export const KEY_BINDINGS: Record<string, InputAction> = {
   ' ': 'breathHold',
   Shift: 'breathHold',
-  z: 'zoomToggle',
-  Z: 'zoomToggle',
+  z: 'scopeToggle',
+  Z: 'scopeToggle',
 };
 
 export type PanDirection = 'up' | 'down' | 'left' | 'right';

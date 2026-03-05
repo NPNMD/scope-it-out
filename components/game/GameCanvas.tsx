@@ -176,6 +176,8 @@ export function GameCanvas() {
     splatsRef.current = [];
     shakeRef.current = { active: false, duration: 0, elapsed: 0, intensity: 0, offsetX: 0, offsetY: 0 };
     prevZoomRef.current = false;
+    prevScopeActiveRef.current = false;
+    setIsScopeActive(false);
 
     shotsFiredRef.current = 0;
     civiliansKilledRef.current = 0;
@@ -190,6 +192,11 @@ export function GameCanvas() {
   }, [contractKey, gamePhase]);
 
   const layout = layoutRef.current;
+
+  const prevScopeActiveRef = useRef(inputState.isScopeActive);
+  const [isScopeActive, setIsScopeActive] = useState(false);
+
+  const MAP_ZOOM = 0.18;
 
   const update = useCallback((dt: number) => {
     if (gameEndedRef.current) return;
@@ -218,28 +225,56 @@ export function GameCanvas() {
       }
     }
 
-    const { dx, dy } = consumePanDelta();
-    scopeRef.current.x += dx / scale;
-    scopeRef.current.y += dy / scale;
+    if (inputState.isScopeActive !== prevScopeActiveRef.current) {
+      prevScopeActiveRef.current = inputState.isScopeActive;
+      if (inputState.isScopeActive) {
+        scopeRef.current.x = cameraRef.current.x;
+        scopeRef.current.y = cameraRef.current.y;
+      }
+      setIsScopeActive(inputState.isScopeActive);
+    }
 
-    scopeRef.current = updateScopePhysics(scopeRef.current, dt, inputState.isHoldingBreath);
+    const scopeOn = inputState.isScopeActive;
+
+    const { dx, dy } = consumePanDelta();
+    if (scopeOn) {
+      scopeRef.current.x += dx / scale;
+      scopeRef.current.y += dy / scale;
+      scopeRef.current = updateScopePhysics(scopeRef.current, dt, inputState.isHoldingBreath);
+    } else {
+      cameraRef.current.x += dx / scale;
+      cameraRef.current.y += dy / scale;
+      scopeRef.current.x = cameraRef.current.x;
+      scopeRef.current.y = cameraRef.current.y;
+      scopeRef.current.swayX = 0;
+      scopeRef.current.swayY = 0;
+    }
 
     if (inputState.isZoomToggled !== prevZoomRef.current) {
       prevZoomRef.current = inputState.isZoomToggled;
-      scopeRef.current = toggleScopeZoom(scopeRef.current);
+      if (scopeOn) {
+        scopeRef.current = toggleScopeZoom(scopeRef.current);
+      }
     }
 
-    cameraRef.current = clampCamera({
-      x: scopeRef.current.x,
-      y: scopeRef.current.y,
-      zoom: scopeRef.current.zoom,
-    }, { width: layout.worldWidth, height: layout.worldHeight }, viewportW, viewportH);
-
-    scopeRef.current.x = cameraRef.current.x;
-    scopeRef.current.y = cameraRef.current.y;
+    if (scopeOn) {
+      cameraRef.current = clampCamera({
+        x: scopeRef.current.x,
+        y: scopeRef.current.y,
+        zoom: scopeRef.current.zoom,
+      }, { width: layout.worldWidth, height: layout.worldHeight }, viewportW, viewportH);
+      scopeRef.current.x = cameraRef.current.x;
+      scopeRef.current.y = cameraRef.current.y;
+    } else {
+      cameraRef.current = clampCamera({
+        x: cameraRef.current.x,
+        y: cameraRef.current.y,
+        zoom: MAP_ZOOM,
+      }, { width: layout.worldWidth, height: layout.worldHeight }, viewportW, viewportH);
+    }
 
     const fired = consumeFire();
-    if (fired) {
+    if (fired && scopeOn) {
       shotsFiredRef.current++;
 
       const crosshairWorldX = cameraRef.current.x + (viewportW / 2 + scopeRef.current.swayX) / cameraRef.current.zoom;
@@ -297,7 +332,7 @@ export function GameCanvas() {
       updateTimeRemaining(tr);
       setRenderTick(t => t + 1);
     }
-  }, [scale, viewportW, viewportH, inputState.isHoldingBreath, inputState.isZoomToggled, timeLimit, completeContract, failContract, updateTimeRemaining]);
+  }, [scale, viewportW, viewportH, inputState.isHoldingBreath, inputState.isZoomToggled, inputState.isScopeActive, timeLimit, completeContract, failContract, updateTimeRemaining]);
 
   const isPlaying = gamePhase === 'playing' && !gameEndedRef.current;
   useGameLoop(update, isPlaying);
@@ -320,6 +355,9 @@ export function GameCanvas() {
     return p;
   }, [scopeRadius, centerX, centerY]);
 
+  const mapViewZoom = MAP_ZOOM;
+  const effectiveCamera = isScopeActive ? camera : { ...camera, zoom: mapViewZoom };
+
   return (
     <View style={[styles.container, { backgroundColor: GameColors.background }]}>
       <View style={{ height: topInset }} />
@@ -334,13 +372,20 @@ export function GameCanvas() {
         {allImagesLoaded && (
           <Group transform={[{ scale }]}>
             <Group transform={[
-              { translateX: -camera.x + shakeOffsetX },
-              { translateY: -camera.y + shakeOffsetY },
+              { translateX: shakeOffsetX },
+              { translateY: shakeOffsetY },
+              { translateX: centerX },
+              { translateY: centerY },
+              { scale: isScopeActive ? 1 : mapViewZoom },
+              { translateX: -centerX },
+              { translateY: -centerY },
+              { translateX: -camera.x },
+              { translateY: -camera.y },
             ]}>
               <EnvironmentRenderer
                 layout={layout}
                 images={envImages}
-                camera={camera}
+                camera={effectiveCamera}
                 viewportW={viewportW}
                 viewportH={viewportH}
               />
@@ -349,7 +394,7 @@ export function GameCanvas() {
                 npcs={sortedNpcs}
                 crowdImages={crowdImages}
                 targetImages={targetImagesList}
-                camera={camera}
+                camera={effectiveCamera}
                 viewportW={viewportW}
                 viewportH={viewportH}
               />
@@ -357,53 +402,57 @@ export function GameCanvas() {
               <SplatLayer decals={splatDecals} />
             </Group>
 
-            <ScopeVignette
-              scopeState={scopeState}
-              canvasScale={scale}
-              viewportW={viewportW}
-              viewportH={viewportH}
-            />
-
-            <Group clip={scopeClip}>
-              <Rect x={0} y={0} width={viewportW} height={viewportH} color="#1a1a2e" />
-              <Group transform={[
-                { translateX: shakeOffsetX },
-                { translateY: shakeOffsetY },
-                { translateX: centerX },
-                { translateY: centerY },
-                { scale: scopeMag },
-                { translateX: -centerX },
-                { translateY: -centerY },
-                { translateX: -camera.x },
-                { translateY: -camera.y },
-              ]}>
-                <EnvironmentRenderer
-                  layout={layout}
-                  images={envImages}
-                  camera={camera}
+            {isScopeActive && (
+              <>
+                <ScopeVignette
+                  scopeState={scopeState}
+                  canvasScale={scale}
                   viewportW={viewportW}
                   viewportH={viewportH}
                 />
 
-                <NpcLayer
-                  npcs={sortedNpcs}
-                  crowdImages={crowdImages}
-                  targetImages={targetImagesList}
-                  camera={camera}
+                <Group clip={scopeClip}>
+                  <Rect x={0} y={0} width={viewportW} height={viewportH} color="#1a1a2e" />
+                  <Group transform={[
+                    { translateX: shakeOffsetX },
+                    { translateY: shakeOffsetY },
+                    { translateX: centerX },
+                    { translateY: centerY },
+                    { scale: scopeMag },
+                    { translateX: -centerX },
+                    { translateY: -centerY },
+                    { translateX: -camera.x },
+                    { translateY: -camera.y },
+                  ]}>
+                    <EnvironmentRenderer
+                      layout={layout}
+                      images={envImages}
+                      camera={camera}
+                      viewportW={viewportW}
+                      viewportH={viewportH}
+                    />
+
+                    <NpcLayer
+                      npcs={sortedNpcs}
+                      crowdImages={crowdImages}
+                      targetImages={targetImagesList}
+                      camera={camera}
+                      viewportW={viewportW}
+                      viewportH={viewportH}
+                    />
+
+                    <SplatLayer decals={splatDecals} />
+                  </Group>
+                </Group>
+
+                <ScopeCrosshair
+                  scopeState={scopeState}
+                  canvasScale={scale}
                   viewportW={viewportW}
                   viewportH={viewportH}
                 />
-
-                <SplatLayer decals={splatDecals} />
-              </Group>
-            </Group>
-
-            <ScopeCrosshair
-              scopeState={scopeState}
-              canvasScale={scale}
-              viewportW={viewportW}
-              viewportH={viewportH}
-            />
+              </>
+            )}
           </Group>
         )}
 

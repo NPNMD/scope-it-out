@@ -21,7 +21,7 @@ function WebKeyHints() {
       </View>
       <View style={styles.hintRow}>
         <Text style={styles.hintKey}>Z</Text>
-        <Text style={styles.hintLabel}>Zoom</Text>
+        <Text style={styles.hintLabel}>Scope</Text>
       </View>
     </View>
   );
@@ -33,51 +33,57 @@ export default function TouchControls() {
     onBreathHoldEnd,
     onFire,
     onFireEnd,
-    onZoomToggle,
+    onScopeToggle,
     inputState,
   } = useInput();
+
+  const scopeOn = inputState.isScopeActive;
 
   return (
     <View style={[styles.container, { pointerEvents: 'box-none' }]}>
       <View style={[styles.leftGroup, { pointerEvents: 'box-none' }]}>
         <TouchableOpacity
-          style={[styles.button, inputState.isZoomToggled && styles.buttonActive]}
-          onPress={onZoomToggle}
+          style={[styles.button, styles.scopeButton, scopeOn && styles.scopeActive]}
+          onPress={onScopeToggle}
           activeOpacity={0.7}
-          testID="zoom-button"
+          testID="scope-button"
         >
           <MaterialCommunityIcons
-            name={inputState.isZoomToggled ? "magnify-plus" : "magnify"}
+            name={scopeOn ? "crosshairs-gps" : "crosshairs"}
             size={28}
-            color={inputState.isZoomToggled ? GameColors.accentBlue : GameColors.textPrimary}
+            color={scopeOn ? GameColors.crosshairRed : GameColors.textPrimary}
           />
         </TouchableOpacity>
       </View>
 
       <View style={[styles.rightGroup, { pointerEvents: 'box-none' }]}>
-        <TouchableOpacity
-          style={[styles.button, inputState.isHoldingBreath && styles.breathActive]}
-          onPressIn={onBreathHoldStart}
-          onPressOut={onBreathHoldEnd}
-          activeOpacity={0.7}
-          testID="breath-button"
-        >
-          <MaterialCommunityIcons
-            name="lungs"
-            size={28}
-            color={inputState.isHoldingBreath ? GameColors.breathFull : GameColors.textPrimary}
-          />
-        </TouchableOpacity>
+        {scopeOn && (
+          <TouchableOpacity
+            style={[styles.button, inputState.isHoldingBreath && styles.breathActive]}
+            onPressIn={onBreathHoldStart}
+            onPressOut={onBreathHoldEnd}
+            activeOpacity={0.7}
+            testID="breath-button"
+          >
+            <MaterialCommunityIcons
+              name="lungs"
+              size={28}
+              color={inputState.isHoldingBreath ? GameColors.breathFull : GameColors.textPrimary}
+            />
+          </TouchableOpacity>
+        )}
 
-        <TouchableOpacity
-          style={[styles.button, styles.fireButton]}
-          onPressIn={onFire}
-          onPressOut={onFireEnd}
-          activeOpacity={0.7}
-          testID="fire-button"
-        >
-          <Ionicons name="locate" size={32} color={GameColors.crosshairRed} />
-        </TouchableOpacity>
+        {scopeOn && (
+          <TouchableOpacity
+            style={[styles.button, styles.fireButton]}
+            onPressIn={onFire}
+            onPressOut={onFireEnd}
+            activeOpacity={0.7}
+            testID="fire-button"
+          >
+            <Ionicons name="locate" size={32} color={GameColors.crosshairRed} />
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -115,6 +121,13 @@ const styles = StyleSheet.create({
     borderColor: GameColors.hudBorder,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  scopeButton: {
+    borderWidth: 2,
+  },
+  scopeActive: {
+    borderColor: GameColors.crosshairRed,
+    backgroundColor: 'rgba(255, 50, 50, 0.15)',
   },
   buttonActive: {
     borderColor: GameColors.accentBlue,

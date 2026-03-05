@@ -47,12 +47,14 @@ export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({ lay
   }, [layout, tilesX, tilesY]);
 
   const margin = 192;
-  const startTX = Math.max(0, Math.floor((camera.x - margin) / tileSize));
-  const startTY = Math.max(0, Math.floor((camera.y - margin) / tileSize));
   const vw = viewportW ?? INTERNAL_WIDTH;
   const vh = viewportH ?? INTERNAL_HEIGHT;
-  const endTX = Math.min(tilesX, Math.ceil((camera.x + vw + margin) / tileSize));
-  const endTY = Math.min(tilesY, Math.ceil((camera.y + vh + margin) / tileSize));
+  const effectiveVW = vw / (camera.zoom || 1);
+  const effectiveVH = vh / (camera.zoom || 1);
+  const startTX = Math.max(0, Math.floor((camera.x - margin) / tileSize));
+  const startTY = Math.max(0, Math.floor((camera.y - margin) / tileSize));
+  const endTX = Math.min(tilesX, Math.ceil((camera.x + effectiveVW + margin) / tileSize));
+  const endTY = Math.min(tilesY, Math.ceil((camera.y + effectiveVH + margin) / tileSize));
 
   const groundTiles: React.ReactElement[] = [];
   for (let ty = startTY; ty < endTY; ty++) {
@@ -78,9 +80,9 @@ export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({ lay
   }
 
   const viewLeft = camera.x - margin;
-  const viewRight = camera.x + vw + margin;
+  const viewRight = camera.x + effectiveVW + margin;
   const viewTop = camera.y - margin;
-  const viewBottom = camera.y + vh + margin;
+  const viewBottom = camera.y + effectiveVH + margin;
 
   const buildingElements: React.ReactElement[] = [];
   for (const b of buildings) {
