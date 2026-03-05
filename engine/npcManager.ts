@@ -256,38 +256,34 @@ function generateGridPositions(
 ): Vec2[] {
   const positions: Vec2[] = [];
   const SPACING = 80;
-  const EDGE_PAD = 20;
+  const EDGE_PAD = 60;
 
-  for (const road of layout.roads) {
-    const startX = road.x + EDGE_PAD;
-    const endX = road.x + road.width - EDGE_PAD;
-    const startY = road.y + EDGE_PAD;
-    const endY = road.y + road.height - EDGE_PAD;
+  const startX = EDGE_PAD;
+  const startY = EDGE_PAD;
+  const endX = layout.worldWidth - EDGE_PAD;
+  const endY = layout.worldHeight - EDGE_PAD;
 
-    if (endX - startX < 40 || endY - startY < 40) continue;
+  for (let y = startY; y < endY; y += SPACING) {
+    for (let x = startX; x < endX; x += SPACING) {
+      const jitterX = (Math.random() - 0.5) * 40;
+      const jitterY = (Math.random() - 0.5) * 40;
+      const px = x + jitterX;
+      const py = y + jitterY;
 
-    for (let y = startY; y < endY; y += SPACING) {
-      for (let x = startX; x < endX; x += SPACING) {
-        const jitterX = (Math.random() - 0.5) * 20;
-        const jitterY = (Math.random() - 0.5) * 20;
-        const px = x + jitterX;
-        const py = y + jitterY;
-
-        let insideBuilding = false;
-        for (const b of layout.buildings) {
-          if (
-            px > b.x &&
-            px < b.x + b.width &&
-            py > b.y &&
-            py < b.y + b.height
-          ) {
-            insideBuilding = true;
-            break;
-          }
+      let insideBuilding = false;
+      for (const b of layout.buildings) {
+        if (
+          px > b.x - 10 &&
+          px < b.x + b.width + 10 &&
+          py > b.y - 10 &&
+          py < b.y + b.height + 10
+        ) {
+          insideBuilding = true;
+          break;
         }
-        if (!insideBuilding) {
-          positions.push({ x: px, y: py });
-        }
+      }
+      if (!insideBuilding) {
+        positions.push({ x: px, y: py });
       }
     }
   }

@@ -39,13 +39,13 @@
 - `engine/hitDetection.ts` — Point-in-rect collision, z-ordered front-to-back
 - `engine/spriteSheet.ts` — Frame extraction from spritesheets (32x32 frames, 3x render scale)
 - `engine/assetRegistry.ts` — Typed asset registry + target names/descriptors (10 targets, 22 env assets)
-- `engine/levelLayout.ts` — Procedural city grid generator (2496x1920 world, 12 blocks, road grid, path network, 9 building variants, 4 car types, 3 tree types, street furniture)
+- `engine/levelLayout.ts` — Organic city scene generator (3200x2400 world, zone-based building placement, irregular roads, scattered props, path network)
 - `lib/perlin.ts` — 2D Perlin noise for crosshair sway
 - `tools/retrodiffusion/` — Offline asset generation scripts
 - `server/index.ts` — Express backend with /canvaskit/:fileName route for WASM serving
 
 ## Architecture Notes
-- Game world renders on a Skia Canvas at 480xDynamic internal resolution, scaled to fill screen width; viewport height adapts to device aspect ratio
+- Game world renders on a Skia Canvas at 480xDynamic internal resolution (3200x2400 world), scaled to fill screen width; viewport height adapts to device aspect ratio
 - Canvas fills entire available screen (no letterboxing); getCanvasScale returns dynamic viewportW/viewportH
 - Viewport culling: EnvironmentRenderer, NpcLayer, and props only render elements near the camera (192-200px margin); accept dynamic viewportW/viewportH
 - UI (HUD, menus, shops) is standard React Native above the canvas — always full color
