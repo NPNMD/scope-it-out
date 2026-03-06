@@ -86,8 +86,14 @@ export function GameCanvas() {
     useImage(targetAssets[9], onImgError),
   ];
 
-  const sidewalkImg = useImage(getEnvAsset('tileset-sidewalk')!, onImgError);
-  const roadImg = useImage(getEnvAsset('tileset-road')!, onImgError);
+  const groundSidewalkCracked = useImage(getEnvAsset('ground-sidewalk-cracked')!, onImgError);
+  const groundSidewalkClean = useImage(getEnvAsset('ground-sidewalk-clean')!, onImgError);
+  const groundSidewalkBrick = useImage(getEnvAsset('ground-sidewalk-brick')!, onImgError);
+  const groundRoadAsphalt = useImage(getEnvAsset('ground-road-asphalt')!, onImgError);
+  const groundRoadWet = useImage(getEnvAsset('ground-road-wet')!, onImgError);
+  const groundRoadCobblestone = useImage(getEnvAsset('ground-road-cobblestone')!, onImgError);
+  const groundPlazaStone = useImage(getEnvAsset('ground-plaza-stone')!, onImgError);
+  const groundDirtPath = useImage(getEnvAsset('ground-dirt-path')!, onImgError);
   const buildingApt1 = useImage(getEnvAsset('building-apartment-01')!, onImgError);
   const buildingApt2 = useImage(getEnvAsset('building-apartment-02')!, onImgError);
   const buildingApt3 = useImage(getEnvAsset('building-apartment-03')!, onImgError);
@@ -110,8 +116,14 @@ export function GameCanvas() {
   const newsstandImg = useImage(getEnvAsset('prop-newsstand')!, onImgError);
 
   const envImages = useMemo(() => ({
-    'tileset-sidewalk': sidewalkImg,
-    'tileset-road': roadImg,
+    'ground-sidewalk-cracked': groundSidewalkCracked,
+    'ground-sidewalk-clean': groundSidewalkClean,
+    'ground-sidewalk-brick': groundSidewalkBrick,
+    'ground-road-asphalt': groundRoadAsphalt,
+    'ground-road-wet': groundRoadWet,
+    'ground-road-cobblestone': groundRoadCobblestone,
+    'ground-plaza-stone': groundPlazaStone,
+    'ground-dirt-path': groundDirtPath,
     'building-apartment-01': buildingApt1,
     'building-apartment-02': buildingApt2,
     'building-apartment-03': buildingApt3,
@@ -132,7 +144,7 @@ export function GameCanvas() {
     'prop-lamppost': lamppostImg,
     'prop-dumpster': dumpsterImg,
     'prop-newsstand': newsstandImg,
-  }), [sidewalkImg, roadImg, buildingApt1, buildingApt2, buildingApt3, buildingOff1, buildingOff2, buildingOff3, buildingShp1, buildingShp2, buildingShp3, carImg1, carImg2, carImg3, carImg4, treeImg, treeImg2, treeImg3, benchImg, lamppostImg, dumpsterImg, newsstandImg]);
+  }), [groundSidewalkCracked, groundSidewalkClean, groundSidewalkBrick, groundRoadAsphalt, groundRoadWet, groundRoadCobblestone, groundPlazaStone, groundDirtPath, buildingApt1, buildingApt2, buildingApt3, buildingOff1, buildingOff2, buildingOff3, buildingShp1, buildingShp2, buildingShp3, carImg1, carImg2, carImg3, carImg4, treeImg, treeImg2, treeImg3, benchImg, lamppostImg, dumpsterImg, newsstandImg]);
 
   const contractKey = currentContract?.contractIndex ?? -1;
   const targetIndex = currentContract?.targetIndex ?? 0;
@@ -337,7 +349,7 @@ export function GameCanvas() {
   const isPlaying = gamePhase === 'playing' && !gameEndedRef.current;
   useGameLoop(update, isPlaying);
 
-  const allImagesLoaded = sidewalkImg !== null && crowdImages.some(img => img !== null);
+  const allImagesLoaded = groundSidewalkCracked !== null && crowdImages.some(img => img !== null);
 
   const sortedNpcs = [...npcsRef.current].sort((a, b) => a.zIndex - b.zIndex);
 

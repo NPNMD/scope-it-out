@@ -38,7 +38,7 @@
 - `engine/scopePhysics.ts` — Perlin noise sway, breath hold (3s stamina, 70% reduction), zoom
 - `engine/hitDetection.ts` — Point-in-rect collision, z-ordered front-to-back
 - `engine/spriteSheet.ts` — Frame extraction from spritesheets (32x32 frames, 3x render scale)
-- `engine/assetRegistry.ts` — Typed asset registry + target names/descriptors (10 targets, 22 env assets)
+- `engine/assetRegistry.ts` — Typed asset registry + target names/descriptors (10 targets, 30 env assets incl. 8 ground tile variants)
 - `engine/levelLayout.ts` — Organic city scene generator (3200x2400 world, zone-based building placement, irregular roads, scattered props, path network)
 - `lib/perlin.ts` — 2D Perlin noise for crosshair sway
 - `tools/retrodiffusion/` — Offline asset generation scripts
@@ -50,7 +50,8 @@
 - Viewport culling: EnvironmentRenderer, NpcLayer, and props only render elements near the camera (192-200px margin); accept dynamic viewportW/viewportH
 - UI (HUD, menus, shops) is standard React Native above the canvas — always full color
 - Grayscale applied per-sprite via Skia ColorMatrix; toggled off on target hit (color reveal)
-- All game assets are pre-generated and bundled as static PNGs (77 assets)
+- All game assets are pre-generated and bundled as static PNGs (85 assets)
+- Ground tiles: 8 varied 384x384 textures (cracked/clean/brick sidewalks, asphalt/wet/cobblestone roads, plaza stone, dirt path) assigned per-zone via groundTileMap; linear sampling when zoomed out, nearest when scoped in
 - No RetroDiffusion API calls at runtime
 - CanvasKit WASM served from Express backend at /canvaskit/:fileName with correct MIME types
 - Web: Uses WithSkiaWeb + React.lazy() to defer Skia imports until CanvasKit is loaded

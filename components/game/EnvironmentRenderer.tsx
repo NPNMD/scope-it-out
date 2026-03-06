@@ -8,7 +8,7 @@ import {
   ColorMatrix,
 } from '@shopify/react-native-skia';
 import { Camera, INTERNAL_WIDTH, INTERNAL_HEIGHT } from '@/engine/camera';
-import { LevelLayout, isRoadTile } from '@/engine/levelLayout';
+import { LevelLayout } from '@/engine/levelLayout';
 
 const GRAYSCALE_MATRIX = [
   0.299, 0.587, 0.114, 0, 0,
@@ -18,6 +18,7 @@ const GRAYSCALE_MATRIX = [
 ];
 
 const NEAREST_SAMPLING = { filter: FilterMode.Nearest, mipmap: MipmapMode.None };
+const LINEAR_SAMPLING = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
 
 interface EnvironmentRendererProps {
   layout: LevelLayout;
@@ -28,23 +29,7 @@ interface EnvironmentRendererProps {
 }
 
 export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({ layout, images, camera, viewportW, viewportH }: EnvironmentRendererProps) {
-  const { worldWidth, worldHeight, tileSize, buildings, props: levelProps } = layout;
-
-  const sidewalkImg = images['tileset-sidewalk'];
-  const roadImg = images['tileset-road'];
-
-  const tilesX = Math.ceil(worldWidth / tileSize);
-  const tilesY = Math.ceil(worldHeight / tileSize);
-
-  const roadLookup = useMemo(() => {
-    const lookup = new Uint8Array(tilesX * tilesY);
-    for (let ty = 0; ty < tilesY; ty++) {
-      for (let tx = 0; tx < tilesX; tx++) {
-        lookup[ty * tilesX + tx] = isRoadTile(layout, tx, ty) ? 1 : 0;
-      }
-    }
-    return lookup;
-  }, [layout, tilesX, tilesY]);
+  const { worldWidth, worldHeight, tileSize, buildings, props: levelProps, groundTileMap, tilesX, tilesY } = layout;
 
   const margin = 192;
   const vw = viewportW ?? INTERNAL_WIDTH;
@@ -56,11 +41,16 @@ export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({ lay
   const endTX = Math.min(tilesX, Math.ceil((camera.x + effectiveVW + margin) / tileSize));
   const endTY = Math.min(tilesY, Math.ceil((camera.y + effectiveVH + margin) / tileSize));
 
+  const isZoomedOut = (camera.zoom || 1) < 0.5;
+  const tileSampling = isZoomedOut ? LINEAR_SAMPLING : NEAREST_SAMPLING;
+
   const groundTiles: React.ReactElement[] = [];
   for (let ty = startTY; ty < endTY; ty++) {
     for (let tx = startTX; tx < endTX; tx++) {
-      const isRoad = roadLookup[ty * tilesX + tx] === 1;
-      const img = isRoad ? roadImg : sidewalkImg;
+      const idx = ty * tilesX + tx;
+      const tileKey = groundTileMap[idx];
+      if (!tileKey) continue;
+      const img = images[tileKey];
       if (!img) continue;
 
       groundTiles.push(
@@ -71,7 +61,7 @@ export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({ lay
           y={ty * tileSize}
           width={tileSize}
           height={tileSize}
-          sampling={NEAREST_SAMPLING}
+          sampling={tileSampling}
         >
           <ColorMatrix matrix={GRAYSCALE_MATRIX} />
         </Image>

@@ -29,6 +29,9 @@ export interface LevelLayout {
   worldHeight: number;
   tileSize: number;
   groundTiles: string[];
+  groundTileMap: string[];
+  tilesX: number;
+  tilesY: number;
   buildings: PropPlacement[];
   props: PropPlacement[];
   roads: RoadArea[];
@@ -381,11 +384,75 @@ export function generateCityGrid(targetIndex: number = 0): LevelLayout {
     }
   }
 
+  const tilesX = Math.ceil(worldWidth / TILE);
+  const tilesY = Math.ceil(worldHeight / TILE);
+
+  const sidewalkVariants = ['ground-sidewalk-cracked', 'ground-sidewalk-clean', 'ground-sidewalk-brick'];
+  const roadVariants = ['ground-road-asphalt', 'ground-road-wet', 'ground-road-cobblestone'];
+
+  const groundTileMap: string[] = new Array(tilesX * tilesY);
+
+  for (let ty = 0; ty < tilesY; ty++) {
+    for (let tx = 0; tx < tilesX; tx++) {
+      const idx = ty * tilesX + tx;
+      const px = tx * TILE + TILE / 2;
+      const py = ty * TILE + TILE / 2;
+
+      if (isRoadTile({ roads, tileSize: TILE } as LevelLayout, tx, ty)) {
+        let closestZoneType = 'commercial';
+        let closestDist = Infinity;
+        for (const z of zones) {
+          const dx = px - z.cx;
+          const dy = py - z.cy;
+          const d = dx * dx + dy * dy;
+          if (d < closestDist) {
+            closestDist = d;
+            closestZoneType = z.type;
+          }
+        }
+        if (closestZoneType === 'plaza') {
+          groundTileMap[idx] = 'ground-road-cobblestone';
+        } else if (closestZoneType === 'residential') {
+          groundTileMap[idx] = 'ground-road-wet';
+        } else {
+          groundTileMap[idx] = 'ground-road-asphalt';
+        }
+      } else {
+        let closestZoneType = 'dense';
+        let closestDist = Infinity;
+        for (const z of zones) {
+          const dx = px - z.cx;
+          const dy = py - z.cy;
+          const d = dx * dx + dy * dy;
+          if (d < closestDist) {
+            closestDist = d;
+            closestZoneType = z.type;
+          }
+        }
+        if (closestZoneType === 'plaza') {
+          groundTileMap[idx] = 'ground-plaza-stone';
+        } else if (closestZoneType === 'residential') {
+          const hash = ((tx * 7 + ty * 13) % 3);
+          groundTileMap[idx] = hash === 0 ? 'ground-sidewalk-clean' : hash === 1 ? 'ground-dirt-path' : 'ground-sidewalk-cracked';
+        } else if (closestZoneType === 'commercial') {
+          const hash = ((tx * 11 + ty * 17) % 2);
+          groundTileMap[idx] = hash === 0 ? 'ground-sidewalk-clean' : 'ground-sidewalk-brick';
+        } else {
+          const hash = ((tx * 5 + ty * 9) % 3);
+          groundTileMap[idx] = hash === 0 ? 'ground-sidewalk-cracked' : hash === 1 ? 'ground-sidewalk-brick' : 'ground-sidewalk-clean';
+        }
+      }
+    }
+  }
+
   return {
     worldWidth,
     worldHeight,
     tileSize: TILE,
     groundTiles: ['sidewalk', 'road'],
+    groundTileMap,
+    tilesX,
+    tilesY,
     buildings,
     props,
     roads,
