@@ -31,16 +31,16 @@ export function clampCamera(
   if (viewW >= worldBounds.width) {
     clampedX = worldBounds.width / 2 - viewportW / (2 * camera.zoom);
   } else {
-    const minX = 0;
-    const maxX = worldBounds.width - viewW;
+    const minX = -(viewW / 2);
+    const maxX = worldBounds.width - viewW / 2;
     clampedX = Math.max(minX, Math.min(maxX, camera.x));
   }
 
   if (viewH >= worldBounds.height) {
     clampedY = worldBounds.height / 2 - viewportH / (2 * camera.zoom);
   } else {
-    const minY = 0;
-    const maxY = worldBounds.height - viewH;
+    const minY = -(viewH / 2);
+    const maxY = worldBounds.height - viewH / 2;
     clampedY = Math.max(minY, Math.min(maxY, camera.y));
   }
 
