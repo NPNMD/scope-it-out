@@ -18,7 +18,7 @@
 - `app/(tabs)/index.tsx` — Game screen with phase-based screen switching (menu/briefing/playing/results/gameover/settings)
 - `app/_layout.tsx` — Root layout with providers (Input, GameState, Query)
 - `components/game/GameCanvas.tsx` — Main Skia Canvas with scope, hit detection, splats, screen shake, contract timer, win/lose detection
-- `components/game/EnvironmentRenderer.tsx` — Grayscale tiled city environment with viewport culling
+- `components/game/EnvironmentRenderer.tsx` — Renders premade city background image (city-background.png) with grayscale ColorMatrix filter
 - `components/game/NpcLayer.tsx` — NPC sprite rendering with spritesheet animation, grayscale toggle, viewport culling
 - `components/game/ScopeOverlay.tsx` — ScopeVignette + ScopeCrosshair; exports getScopeRadius/getScopeMagnification
 - `components/game/SplatEffect.tsx` — Blood splat decals, screen shake, haptic feedback
@@ -45,13 +45,14 @@
 - `server/index.ts` — Express backend with /canvaskit/:fileName route for WASM serving
 
 ## Architecture Notes
-- Game world renders on a Skia Canvas at 480xDynamic internal resolution (3200x2400 world), scaled to fill screen width; viewport height adapts to device aspect ratio
+- Game world renders on a Skia Canvas at 480xDynamic internal resolution (3200x1786 world), scaled to fill screen width; viewport height adapts to device aspect ratio
+- City background: premade pixel art image (pixelcitytopdown.png, 5504x3072) rendered as single Skia Image scaled to world dimensions; replaces procedural tiled ground/buildings/props
+- NPCs placed randomly on road/sidewalk areas defined in levelLayout.ts; road rectangles map to visible streets in the background image
 - Canvas fills entire available screen (no letterboxing); getCanvasScale returns dynamic viewportW/viewportH
-- Viewport culling: EnvironmentRenderer, NpcLayer, and props only render elements near the camera (192-200px margin); accept dynamic viewportW/viewportH
+- Viewport culling: NpcLayer renders elements near the camera; EnvironmentRenderer renders full background image
 - UI (HUD, menus, shops) is standard React Native above the canvas — always full color
-- Grayscale applied per-sprite via Skia ColorMatrix; toggled off on target hit (color reveal)
-- All game assets are pre-generated and bundled as static PNGs (85 assets)
-- Ground tiles: 8 varied 384x384 textures (cracked/clean/brick sidewalks, asphalt/wet/cobblestone roads, plaza stone, dirt path) assigned per-zone via groundTileMap; linear sampling when zoomed out, nearest when scoped in
+- Grayscale applied via Skia ColorMatrix on background image and per-NPC sprite; toggled off on target hit (color reveal)
+- All game assets are pre-generated and bundled as static PNGs
 - No RetroDiffusion API calls at runtime
 - CanvasKit WASM served from Express backend at /canvaskit/:fileName with correct MIME types
 - Web: Uses WithSkiaWeb + React.lazy() to defer Skia imports until CanvasKit is loaded

@@ -86,65 +86,9 @@ export function GameCanvas() {
     useImage(targetAssets[9], onImgError),
   ];
 
-  const groundSidewalkCracked = useImage(getEnvAsset('ground-sidewalk-cracked')!, onImgError);
-  const groundSidewalkClean = useImage(getEnvAsset('ground-sidewalk-clean')!, onImgError);
-  const groundSidewalkBrick = useImage(getEnvAsset('ground-sidewalk-brick')!, onImgError);
-  const groundRoadAsphalt = useImage(getEnvAsset('ground-road-asphalt')!, onImgError);
-  const groundRoadWet = useImage(getEnvAsset('ground-road-wet')!, onImgError);
-  const groundRoadCobblestone = useImage(getEnvAsset('ground-road-cobblestone')!, onImgError);
-  const groundPlazaStone = useImage(getEnvAsset('ground-plaza-stone')!, onImgError);
-  const groundDirtPath = useImage(getEnvAsset('ground-dirt-path')!, onImgError);
-  const buildingApt1 = useImage(getEnvAsset('building-apartment-01')!, onImgError);
-  const buildingApt2 = useImage(getEnvAsset('building-apartment-02')!, onImgError);
-  const buildingApt3 = useImage(getEnvAsset('building-apartment-03')!, onImgError);
-  const buildingOff1 = useImage(getEnvAsset('building-office-01')!, onImgError);
-  const buildingOff2 = useImage(getEnvAsset('building-office-02')!, onImgError);
-  const buildingOff3 = useImage(getEnvAsset('building-office-03')!, onImgError);
-  const buildingShp1 = useImage(getEnvAsset('building-shop-01')!, onImgError);
-  const buildingShp2 = useImage(getEnvAsset('building-shop-02')!, onImgError);
-  const buildingShp3 = useImage(getEnvAsset('building-shop-03')!, onImgError);
-  const carImg1 = useImage(getEnvAsset('prop-car-01')!, onImgError);
-  const carImg2 = useImage(getEnvAsset('prop-car-02')!, onImgError);
-  const carImg3 = useImage(getEnvAsset('prop-car-03')!, onImgError);
-  const carImg4 = useImage(getEnvAsset('prop-car-04')!, onImgError);
-  const treeImg = useImage(getEnvAsset('prop-tree')!, onImgError);
-  const treeImg2 = useImage(getEnvAsset('prop-tree-02')!, onImgError);
-  const treeImg3 = useImage(getEnvAsset('prop-tree-03')!, onImgError);
-  const benchImg = useImage(getEnvAsset('prop-bench')!, onImgError);
-  const lamppostImg = useImage(getEnvAsset('prop-lamppost')!, onImgError);
-  const dumpsterImg = useImage(getEnvAsset('prop-dumpster')!, onImgError);
-  const newsstandImg = useImage(getEnvAsset('prop-newsstand')!, onImgError);
+  const cityBackground = useImage(getEnvAsset('city-background')!, onImgError);
 
-  const envImages = useMemo(() => ({
-    'ground-sidewalk-cracked': groundSidewalkCracked,
-    'ground-sidewalk-clean': groundSidewalkClean,
-    'ground-sidewalk-brick': groundSidewalkBrick,
-    'ground-road-asphalt': groundRoadAsphalt,
-    'ground-road-wet': groundRoadWet,
-    'ground-road-cobblestone': groundRoadCobblestone,
-    'ground-plaza-stone': groundPlazaStone,
-    'ground-dirt-path': groundDirtPath,
-    'building-apartment-01': buildingApt1,
-    'building-apartment-02': buildingApt2,
-    'building-apartment-03': buildingApt3,
-    'building-office-01': buildingOff1,
-    'building-office-02': buildingOff2,
-    'building-office-03': buildingOff3,
-    'building-shop-01': buildingShp1,
-    'building-shop-02': buildingShp2,
-    'building-shop-03': buildingShp3,
-    'prop-car-01': carImg1,
-    'prop-car-02': carImg2,
-    'prop-car-03': carImg3,
-    'prop-car-04': carImg4,
-    'prop-tree': treeImg,
-    'prop-tree-02': treeImg2,
-    'prop-tree-03': treeImg3,
-    'prop-bench': benchImg,
-    'prop-lamppost': lamppostImg,
-    'prop-dumpster': dumpsterImg,
-    'prop-newsstand': newsstandImg,
-  }), [groundSidewalkCracked, groundSidewalkClean, groundSidewalkBrick, groundRoadAsphalt, groundRoadWet, groundRoadCobblestone, groundPlazaStone, groundDirtPath, buildingApt1, buildingApt2, buildingApt3, buildingOff1, buildingOff2, buildingOff3, buildingShp1, buildingShp2, buildingShp3, carImg1, carImg2, carImg3, carImg4, treeImg, treeImg2, treeImg3, benchImg, lamppostImg, dumpsterImg, newsstandImg]);
+  const envImages = useMemo(() => ({} as Record<string, any>), []);
 
   const contractKey = currentContract?.contractIndex ?? -1;
   const targetIndex = currentContract?.targetIndex ?? 0;
@@ -349,7 +293,7 @@ export function GameCanvas() {
   const isPlaying = gamePhase === 'playing' && !gameEndedRef.current;
   useGameLoop(update, isPlaying);
 
-  const allImagesLoaded = groundSidewalkCracked !== null && crowdImages.some(img => img !== null);
+  const allImagesLoaded = cityBackground !== null && crowdImages.some(img => img !== null);
 
   const sortedNpcs = [...npcsRef.current].sort((a, b) => a.zIndex - b.zIndex);
 
@@ -400,6 +344,7 @@ export function GameCanvas() {
                 camera={effectiveCamera}
                 viewportW={viewportW}
                 viewportH={viewportH}
+                backgroundImage={cityBackground}
               />
 
               <NpcLayer
@@ -442,6 +387,7 @@ export function GameCanvas() {
                       camera={camera}
                       viewportW={viewportW}
                       viewportH={viewportH}
+                      backgroundImage={cityBackground}
                     />
 
                     <NpcLayer

@@ -27,6 +27,7 @@ const TARGET_ASSETS: DataSourceParam[] = [
 ];
 
 const ENV_ASSETS: Record<string, DataSourceParam> = {
+  'city-background': require('@/assets/game/environment/city-block/city-background.png'),
   'tileset-sidewalk': require('@/assets/game/environment/city-block/tileset-sidewalk.png'),
   'tileset-road': require('@/assets/game/environment/city-block/tileset-road.png'),
   'ground-sidewalk-cracked': require('@/assets/game/environment/city-block/ground-sidewalk-cracked.png'),

@@ -250,6 +250,15 @@ function createStationaryNPC(
   };
 }
 
+function isOnRoad(px: number, py: number, layout: LevelLayout): boolean {
+  for (const r of layout.roads) {
+    if (px >= r.x && px <= r.x + r.width && py >= r.y && py <= r.y + r.height) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function generateGridPositions(
   layout: LevelLayout,
   count: number,
@@ -263,27 +272,42 @@ function generateGridPositions(
   const endX = layout.worldWidth - EDGE_PAD;
   const endY = layout.worldHeight - EDGE_PAD;
 
-  for (let y = startY; y < endY; y += SPACING) {
-    for (let x = startX; x < endX; x += SPACING) {
-      const jitterX = (Math.random() - 0.5) * 40;
-      const jitterY = (Math.random() - 0.5) * 40;
-      const px = x + jitterX;
-      const py = y + jitterY;
+  if (layout.useBackgroundImage) {
+    for (let y = startY; y < endY; y += SPACING) {
+      for (let x = startX; x < endX; x += SPACING) {
+        const jitterX = (Math.random() - 0.5) * 40;
+        const jitterY = (Math.random() - 0.5) * 40;
+        const px = x + jitterX;
+        const py = y + jitterY;
 
-      let insideBuilding = false;
-      for (const b of layout.buildings) {
-        if (
-          px > b.x - 10 &&
-          px < b.x + b.width + 10 &&
-          py > b.y - 10 &&
-          py < b.y + b.height + 10
-        ) {
-          insideBuilding = true;
-          break;
+        if (isOnRoad(px, py, layout)) {
+          positions.push({ x: px, y: py });
         }
       }
-      if (!insideBuilding) {
-        positions.push({ x: px, y: py });
+    }
+  } else {
+    for (let y = startY; y < endY; y += SPACING) {
+      for (let x = startX; x < endX; x += SPACING) {
+        const jitterX = (Math.random() - 0.5) * 40;
+        const jitterY = (Math.random() - 0.5) * 40;
+        const px = x + jitterX;
+        const py = y + jitterY;
+
+        let insideBuilding = false;
+        for (const b of layout.buildings) {
+          if (
+            px > b.x - 10 &&
+            px < b.x + b.width + 10 &&
+            py > b.y - 10 &&
+            py < b.y + b.height + 10
+          ) {
+            insideBuilding = true;
+            break;
+          }
+        }
+        if (!insideBuilding) {
+          positions.push({ x: px, y: py });
+        }
       }
     }
   }
