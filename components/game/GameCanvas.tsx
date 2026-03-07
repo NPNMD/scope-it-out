@@ -170,19 +170,8 @@ export function GameCanvas() {
       return;
     }
 
-    const targetWasFleeing = npcsRef.current.some(n => n.isTarget && n.state === 'fleeing');
-
     for (const npc of npcsRef.current) {
       updateNPC(npc, dt);
-    }
-
-    if (targetWasFleeing) {
-      const targetNpc = npcsRef.current.find(n => n.isTarget);
-      if (targetNpc && !targetNpc.isAlive && targetNpc.state === 'dead') {
-        gameEndedRef.current = true;
-        failContract('escaped', timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
-        return;
-      }
     }
 
     if (inputState.isScopeActive !== prevScopeActiveRef.current) {
@@ -263,10 +252,6 @@ export function GameCanvas() {
         }, 1500);
       } else if (hitResult.type === 'civilian') {
         civiliansKilledRef.current++;
-        const aliveTarget = npcsRef.current.find(n => n.isTarget && n.isAlive);
-        if (aliveTarget) {
-          triggerFlee(aliveTarget, { width: layout.worldWidth, height: layout.worldHeight });
-        }
         triggerScatter(npcsRef.current, crosshairWorld);
       } else {
         triggerScatter(npcsRef.current, crosshairWorld, 100);
