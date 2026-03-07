@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, Pressable, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Dimensions, Image } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -18,26 +18,38 @@ import { getOwnedPermanentItems, getOwnedConsumables, ItemDefinition } from '@/e
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-const ICON_MAP: Record<string, { set: 'ionicons' | 'mci'; name: string }> = {
-  'icon-crosshair': { set: 'ionicons', name: 'crosshair-outline' },
-  'icon-bullet-time': { set: 'mci', name: 'timer-sand' },
-  'icon-double-tap': { set: 'mci', name: 'gesture-double-tap' },
-  'icon-eagle-eye': { set: 'ionicons', name: 'eye-outline' },
-  'icon-heat': { set: 'ionicons', name: 'flame-outline' },
-  'icon-iron-lungs': { set: 'mci', name: 'lungs' },
-  'icon-offshore-account': { set: 'ionicons', name: 'cash-outline' },
-  'icon-steady-hands': { set: 'mci', name: 'hand-back-right-outline' },
+const ICON_MAP: Record<string, any> = {
+  'item-hollow-points': require('@/assets/game/ui/icons/item-hollow-points.png'),
+  'item-blood-money': require('@/assets/game/ui/icons/item-blood-money.png'),
+  'item-the-vulture': require('@/assets/game/ui/icons/item-the-vulture.png'),
+  'item-double-tap': require('@/assets/game/ui/icons/item-double-tap.png'),
+  'item-adrenaline-rush': require('@/assets/game/ui/icons/item-adrenaline-rush.png'),
+  'item-perfectionist': require('@/assets/game/ui/icons/item-perfectionist.png'),
+  'item-extended-mag': require('@/assets/game/ui/icons/item-extended-mag.png'),
+  'item-extra-contracts': require('@/assets/game/ui/icons/item-extra-contracts.png'),
+  'item-bulk-order': require('@/assets/game/ui/icons/item-bulk-order.png'),
+  'item-second-wind': require('@/assets/game/ui/icons/item-second-wind.png'),
+  'item-steady-hands': require('@/assets/game/ui/icons/item-steady-hands.png'),
+  'item-iron-lungs': require('@/assets/game/ui/icons/item-iron-lungs.png'),
+  'item-eagle-eye': require('@/assets/game/ui/icons/item-eagle-eye.png'),
+  'item-quick-draw': require('@/assets/game/ui/icons/item-quick-draw.png'),
+  'item-offshore-account': require('@/assets/game/ui/icons/item-offshore-account.png'),
+  'item-speed-demon': require('@/assets/game/ui/icons/item-speed-demon.png'),
+  'item-headhunter': require('@/assets/game/ui/icons/item-headhunter.png'),
+  'item-streak-bonus': require('@/assets/game/ui/icons/item-streak-bonus.png'),
+  'item-ammo-crate': require('@/assets/game/ui/icons/item-ammo-crate.png'),
+  'item-intel-package': require('@/assets/game/ui/icons/item-intel-package.png'),
+  'item-time-freeze': require('@/assets/game/ui/icons/item-time-freeze.png'),
+  'item-score-boost': require('@/assets/game/ui/icons/item-score-boost.png'),
+  'item-reroll': require('@/assets/game/ui/icons/item-reroll.png'),
 };
 
-function ItemIcon({ icon, size, color }: { icon: string; size: number; color: string }) {
-  const mapping = ICON_MAP[icon];
-  if (!mapping) {
-    return <Ionicons name="help-circle-outline" size={size} color={color} />;
+function ItemIcon({ icon, size }: { icon: string; size: number; color?: string }) {
+  const iconSource = ICON_MAP[icon];
+  if (!iconSource) {
+    return <Ionicons name="help-circle-outline" size={size} color="#888" />;
   }
-  if (mapping.set === 'mci') {
-    return <MaterialCommunityIcons name={mapping.name as any} size={size} color={color} />;
-  }
-  return <Ionicons name={mapping.name as any} size={size} color={color} />;
+  return <Image source={iconSource} style={{ width: size, height: size }} resizeMode="contain" />;
 }
 
 function AnimatedItemSlot({ item, index }: { item: ItemDefinition; index: number }) {

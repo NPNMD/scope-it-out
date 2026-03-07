@@ -71,10 +71,13 @@
 
 ## Item System
 - 23 items across 5 categories: Multiplier (6), Resource (4), Scope (4), Score (4), Consumable (5)
+- Each item has a unique 32x32 pixel art icon generated via RetroDiffusion API (`assets/game/ui/icons/item-*.png`)
+- Icon filenames match item IDs: e.g. `item-hollow-points.png`, `item-blood-money.png`, `item-reroll.png`
 - Permanent items: max 5 slots, kept for entire run (like Balatro jokers)
 - Consumables: max 3 slots, single-use
 - Items modify: multiplier bonuses, bullets per bounty, bounties per level, scope sway, breath hold, zoom, base cash
 - Shop offers 4 random items between levels, reroll available
+- Level config is centralized in `engine/levelManager.ts` (single source of truth, re-exported from GameStateContext)
 
 ## Game Phases
 menu → levelStart → briefing → playing → bountyResult → (next bounty or level end) → levelComplete → shop → next levelStart OR levelFailed → gameover

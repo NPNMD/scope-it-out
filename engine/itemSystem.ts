@@ -52,7 +52,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 800,
     effect: { conditionalMult: { condition: 'cleanKill', value: 0.5 } },
-    icon: 'icon-crosshair',
+    icon: 'item-hollow-points',
   },
   {
     id: 'blood-money',
@@ -62,7 +62,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 600,
     effect: { flatMult: 0.3 },
-    icon: 'icon-offshore-account',
+    icon: 'item-blood-money',
   },
   {
     id: 'the-vulture',
@@ -72,7 +72,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 1000,
     effect: { conditionalMult: { condition: 'crowdScale', value: 0.15 } },
-    icon: 'icon-eagle-eye',
+    icon: 'item-the-vulture',
   },
   {
     id: 'double-tap',
@@ -82,7 +82,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 700,
     effect: { conditionalMult: { condition: 'doubleShot', value: 1.0 } },
-    icon: 'icon-double-tap',
+    icon: 'item-double-tap',
   },
   {
     id: 'adrenaline-rush',
@@ -92,7 +92,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 900,
     effect: { conditionalMult: { condition: 'speedKill', value: 0.5 } },
-    icon: 'icon-bullet-time',
+    icon: 'item-adrenaline-rush',
   },
   {
     id: 'perfectionist',
@@ -102,7 +102,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 1500,
     effect: { conditionalMult: { condition: 'perfectLevel', value: 2.0 } },
-    icon: 'icon-steady-hands',
+    icon: 'item-perfectionist',
   },
   {
     id: 'extended-mag',
@@ -112,7 +112,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 500,
     effect: { extraBullets: 2 },
-    icon: 'icon-crosshair',
+    icon: 'item-extended-mag',
   },
   {
     id: 'extra-contracts',
@@ -122,7 +122,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 1200,
     effect: { extraBounties: 1 },
-    icon: 'icon-heat',
+    icon: 'item-extra-contracts',
   },
   {
     id: 'bulk-order',
@@ -132,7 +132,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 2500,
     effect: { extraBounties: 2 },
-    icon: 'icon-heat',
+    icon: 'item-bulk-order',
   },
   {
     id: 'second-wind',
@@ -142,7 +142,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 1000,
     effect: { retryOnFail: true },
-    icon: 'icon-iron-lungs',
+    icon: 'item-second-wind',
   },
   {
     id: 'steady-hands',
@@ -152,7 +152,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 600,
     effect: { swayReduction: 0.3 },
-    icon: 'icon-steady-hands',
+    icon: 'item-steady-hands',
   },
   {
     id: 'iron-lungs',
@@ -162,7 +162,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 700,
     effect: { breathDuration: 5 },
-    icon: 'icon-iron-lungs',
+    icon: 'item-iron-lungs',
   },
   {
     id: 'eagle-eye',
@@ -172,7 +172,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 800,
     effect: { maxZoom: 3 },
-    icon: 'icon-eagle-eye',
+    icon: 'item-eagle-eye',
   },
   {
     id: 'quick-draw',
@@ -182,7 +182,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 400,
     effect: { scopeSpeedMult: 1.5 },
-    icon: 'icon-bullet-time',
+    icon: 'item-quick-draw',
   },
   {
     id: 'offshore-account',
@@ -192,7 +192,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 1000,
     effect: { baseCashMult: 0.25 },
-    icon: 'icon-offshore-account',
+    icon: 'item-offshore-account',
   },
   {
     id: 'speed-demon',
@@ -202,7 +202,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 600,
     effect: { speedBonusMult: 0.5 },
-    icon: 'icon-bullet-time',
+    icon: 'item-speed-demon',
   },
   {
     id: 'headhunter',
@@ -212,7 +212,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 800,
     effect: { flatCashBonus: 500 },
-    icon: 'icon-crosshair',
+    icon: 'item-headhunter',
   },
   {
     id: 'streak-bonus',
@@ -222,7 +222,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'permanent',
     cost: 900,
     effect: { conditionalMult: { condition: 'streak', value: 0.2 } },
-    icon: 'icon-double-tap',
+    icon: 'item-streak-bonus',
   },
   {
     id: 'ammo-crate',
@@ -232,7 +232,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'consumable',
     cost: 200,
     effect: { tempBullets: 3 },
-    icon: 'icon-crosshair',
+    icon: 'item-ammo-crate',
   },
   {
     id: 'intel-package',
@@ -242,7 +242,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'consumable',
     cost: 300,
     effect: { targetHighlight: 5 },
-    icon: 'icon-eagle-eye',
+    icon: 'item-intel-package',
   },
   {
     id: 'time-freeze',
@@ -252,7 +252,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'consumable',
     cost: 250,
     effect: { tempTime: 30 },
-    icon: 'icon-bullet-time',
+    icon: 'item-time-freeze',
   },
   {
     id: 'score-boost',
@@ -262,7 +262,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'consumable',
     cost: 500,
     effect: { tempMult: 1.0 },
-    icon: 'icon-offshore-account',
+    icon: 'item-score-boost',
   },
   {
     id: 'reroll',
@@ -272,7 +272,7 @@ export const ITEM_CATALOG: ItemDefinition[] = [
     duration: 'consumable',
     cost: 100,
     effect: { shopReroll: true },
-    icon: 'icon-steady-hands',
+    icon: 'item-reroll',
   },
 ];
 

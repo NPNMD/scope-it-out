@@ -40,14 +40,29 @@ const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const CARD_WIDTH = Math.min((SCREEN_W - 64) / 2, 170);
 
 const ICON_MAP: Record<string, any> = {
-  'icon-bullet-time': require('@/assets/game/ui/icons/icon-bullet-time.png'),
-  'icon-crosshair': require('@/assets/game/ui/icons/icon-crosshair.png'),
-  'icon-double-tap': require('@/assets/game/ui/icons/icon-double-tap.png'),
-  'icon-eagle-eye': require('@/assets/game/ui/icons/icon-eagle-eye.png'),
-  'icon-heat': require('@/assets/game/ui/icons/icon-heat.png'),
-  'icon-iron-lungs': require('@/assets/game/ui/icons/icon-iron-lungs.png'),
-  'icon-offshore-account': require('@/assets/game/ui/icons/icon-offshore-account.png'),
-  'icon-steady-hands': require('@/assets/game/ui/icons/icon-steady-hands.png'),
+  'item-hollow-points': require('@/assets/game/ui/icons/item-hollow-points.png'),
+  'item-blood-money': require('@/assets/game/ui/icons/item-blood-money.png'),
+  'item-the-vulture': require('@/assets/game/ui/icons/item-the-vulture.png'),
+  'item-double-tap': require('@/assets/game/ui/icons/item-double-tap.png'),
+  'item-adrenaline-rush': require('@/assets/game/ui/icons/item-adrenaline-rush.png'),
+  'item-perfectionist': require('@/assets/game/ui/icons/item-perfectionist.png'),
+  'item-extended-mag': require('@/assets/game/ui/icons/item-extended-mag.png'),
+  'item-extra-contracts': require('@/assets/game/ui/icons/item-extra-contracts.png'),
+  'item-bulk-order': require('@/assets/game/ui/icons/item-bulk-order.png'),
+  'item-second-wind': require('@/assets/game/ui/icons/item-second-wind.png'),
+  'item-steady-hands': require('@/assets/game/ui/icons/item-steady-hands.png'),
+  'item-iron-lungs': require('@/assets/game/ui/icons/item-iron-lungs.png'),
+  'item-eagle-eye': require('@/assets/game/ui/icons/item-eagle-eye.png'),
+  'item-quick-draw': require('@/assets/game/ui/icons/item-quick-draw.png'),
+  'item-offshore-account': require('@/assets/game/ui/icons/item-offshore-account.png'),
+  'item-speed-demon': require('@/assets/game/ui/icons/item-speed-demon.png'),
+  'item-headhunter': require('@/assets/game/ui/icons/item-headhunter.png'),
+  'item-streak-bonus': require('@/assets/game/ui/icons/item-streak-bonus.png'),
+  'item-ammo-crate': require('@/assets/game/ui/icons/item-ammo-crate.png'),
+  'item-intel-package': require('@/assets/game/ui/icons/item-intel-package.png'),
+  'item-time-freeze': require('@/assets/game/ui/icons/item-time-freeze.png'),
+  'item-score-boost': require('@/assets/game/ui/icons/item-score-boost.png'),
+  'item-reroll': require('@/assets/game/ui/icons/item-reroll.png'),
 };
 
 const CATEGORY_COLORS: Record<string, string> = {
