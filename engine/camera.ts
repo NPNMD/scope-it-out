@@ -25,14 +25,28 @@ export function clampCamera(
   const viewW = viewportW / camera.zoom;
   const viewH = viewportH / camera.zoom;
 
-  const minX = -(viewW / 2);
-  const minY = -(viewH / 2);
-  const maxX = worldBounds.width - viewW / 2;
-  const maxY = worldBounds.height - viewH / 2;
+  let clampedX = camera.x;
+  let clampedY = camera.y;
+
+  if (viewW >= worldBounds.width) {
+    clampedX = worldBounds.width / 2 - viewportW / (2 * camera.zoom);
+  } else {
+    const minX = 0;
+    const maxX = worldBounds.width - viewW;
+    clampedX = Math.max(minX, Math.min(maxX, camera.x));
+  }
+
+  if (viewH >= worldBounds.height) {
+    clampedY = worldBounds.height / 2 - viewportH / (2 * camera.zoom);
+  } else {
+    const minY = 0;
+    const maxY = worldBounds.height - viewH;
+    clampedY = Math.max(minY, Math.min(maxY, camera.y));
+  }
 
   return {
-    x: Math.max(minX, Math.min(maxX, camera.x)),
-    y: Math.max(minY, Math.min(maxY, camera.y)),
+    x: clampedX,
+    y: clampedY,
     zoom: camera.zoom,
   };
 }

@@ -152,7 +152,11 @@ export function GameCanvas() {
   const prevScopeActiveRef = useRef(inputState.isScopeActive);
   const [isScopeActive, setIsScopeActive] = useState(false);
 
-  const MAP_ZOOM = 0.18;
+  const MAP_ZOOM = useMemo(() => {
+    const zoomX = viewportW / layout.worldWidth;
+    const zoomY = viewportH / layout.worldHeight;
+    return Math.max(zoomX, zoomY) * 1.05;
+  }, [viewportW, viewportH, layout.worldWidth, layout.worldHeight]);
 
   const update = useCallback((dt: number) => {
     if (gameEndedRef.current) return;
@@ -288,7 +292,7 @@ export function GameCanvas() {
       updateTimeRemaining(tr);
       setRenderTick(t => t + 1);
     }
-  }, [scale, viewportW, viewportH, inputState.isHoldingBreath, inputState.isZoomToggled, inputState.isScopeActive, timeLimit, completeContract, failContract, updateTimeRemaining]);
+  }, [scale, viewportW, viewportH, inputState.isHoldingBreath, inputState.isZoomToggled, inputState.isScopeActive, timeLimit, completeContract, failContract, updateTimeRemaining, MAP_ZOOM]);
 
   const isPlaying = gamePhase === 'playing' && !gameEndedRef.current;
   useGameLoop(update, isPlaying);
