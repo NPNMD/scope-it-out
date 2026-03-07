@@ -45,9 +45,8 @@ export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({
           width={layout.worldWidth}
           height={layout.worldHeight}
           sampling={LINEAR_SAMPLING}
-        >
-          <ColorMatrix matrix={GRAYSCALE_MATRIX} />
-        </Image>
+        />
+
       </Group>
     );
   }

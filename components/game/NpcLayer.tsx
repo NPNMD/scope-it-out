@@ -83,9 +83,7 @@ function NpcSprite({
         width={imgW}
         height={imgH}
         sampling={{ filter: FilterMode.Nearest, mipmap: MipmapMode.None }}
-      >
-        {npc.isGrayscale && <ColorMatrix matrix={grayscaleMatrix} />}
-      </Image>
+      />
     </Group>
   );
 }
