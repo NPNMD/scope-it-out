@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, Image } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, Image, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useGameState } from '@/contexts/GameStateContext';
@@ -15,6 +15,8 @@ export default function BriefingScreen() {
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
   const {
     targetIndex,
+    targetIndices,
+    targetsPerBounty,
     currentLevel,
     currentBountyIndex,
     totalBounties,
@@ -33,47 +35,50 @@ export default function BriefingScreen() {
   const weapon = getWeaponDefinition(equippedWeaponId);
   const weaponIcon = weapon ? WEAPON_ICON_MAP[weapon.icon] : null;
 
-  const targetName = TARGET_NAMES[targetIndex] ?? 'Unknown';
-  const descriptors = TARGET_DESCRIPTORS[targetIndex] ?? [];
-  const portraitSource = getTargetAsset(targetIndex);
+  const allTargetIndices = targetIndices;
   const threshold = levelConfig?.threshold ?? 0;
 
   return (
-    <View style={[styles.container, { paddingTop: topInset + 20, paddingBottom: bottomInset + 20 }]}>
+    <ScrollView style={{ flex: 1, backgroundColor: GameColors.background }} contentContainerStyle={[styles.container, { paddingTop: topInset + 20, paddingBottom: bottomInset + 20 }]}>
       <View style={styles.bountyHeader}>
         <Text style={styles.headerLabel}>BOUNTY</Text>
         <Text style={styles.bountyCount}>{currentBountyIndex + 1} / {totalBounties}</Text>
       </View>
       <Text style={styles.levelLabel}>LEVEL {currentLevel}</Text>
 
-      <View style={styles.dossierCard}>
-        <View style={styles.portraitSection}>
-          {portraitSource && (
-            <View style={styles.portraitClip}>
-              <Image
-                source={portraitSource as any}
-                style={styles.portrait}
-                resizeMode="cover"
-              />
+      <Text style={styles.targetCountLabel}>{allTargetIndices.length} TARGETS</Text>
+      {allTargetIndices.map((tIdx, i) => {
+        const tName = TARGET_NAMES[tIdx] ?? 'Unknown';
+        const tDescriptors = TARGET_DESCRIPTORS[tIdx] ?? [];
+        const tPortrait = getTargetAsset(tIdx);
+        return (
+          <View key={`target-${tIdx}-${i}`} style={styles.dossierCard}>
+            <View style={styles.portraitSection}>
+              {tPortrait && (
+                <View style={styles.portraitClip}>
+                  <Image
+                    source={tPortrait as any}
+                    style={styles.portrait}
+                    resizeMode="cover"
+                  />
+                </View>
+              )}
             </View>
-          )}
-        </View>
-
-        <View style={styles.infoSection}>
-          <Text style={styles.targetLabel}>TARGET</Text>
-          <Text style={styles.targetName}>{targetName}</Text>
-
-          <View style={styles.divider} />
-
-          <Text style={styles.descriptorLabel}>IDENTIFYING FEATURES</Text>
-          {descriptors.map((desc, i) => (
-            <View key={i} style={styles.descriptorRow}>
-              <Text style={styles.bullet}>{'>'}</Text>
-              <Text style={styles.descriptorText}>{desc}</Text>
+            <View style={styles.infoSection}>
+              <Text style={styles.targetLabel}>TARGET {i + 1}</Text>
+              <Text style={styles.targetName}>{tName}</Text>
+              <View style={styles.divider} />
+              <Text style={styles.descriptorLabel}>IDENTIFYING FEATURES</Text>
+              {tDescriptors.map((desc, j) => (
+                <View key={j} style={styles.descriptorRow}>
+                  <Text style={styles.bullet}>{'>'}</Text>
+                  <Text style={styles.descriptorText}>{desc}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
-      </View>
+          </View>
+        );
+      })}
 
       {weapon && (
         <View style={styles.weaponRow}>
@@ -160,17 +165,15 @@ export default function BriefingScreen() {
         activeOpacity={0.7}
         testID="accept-contract-button"
       >
-        <Ionicons name="crosshair-outline" size={20} color="#FFFFFF" />
+        <Ionicons name="locate-outline" size={20} color="#FFFFFF" />
         <Text style={styles.acceptText}>BEGIN HUNT</Text>
       </TouchableOpacity>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: GameColors.background,
     alignItems: 'center',
     paddingHorizontal: 24,
   },
@@ -195,23 +198,30 @@ const styles = StyleSheet.create({
     color: GameColors.textSecondary,
     fontSize: 12,
     letterSpacing: 3,
-    marginBottom: 24,
+    marginBottom: 12,
+  },
+  targetCountLabel: {
+    color: GameColors.accentRed,
+    fontSize: 16,
+    fontWeight: '800' as const,
+    letterSpacing: 3,
+    marginBottom: 12,
   },
   dossierCard: {
     backgroundColor: GameColors.uiPanelBg,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: GameColors.hudBorder,
-    padding: 20,
+    padding: 14,
     width: '100%',
     maxWidth: 400,
     flexDirection: 'row',
-    gap: 16,
-    marginBottom: 24,
+    gap: 12,
+    marginBottom: 10,
   },
   portraitSection: {
-    width: 96,
-    height: 96,
+    width: 72,
+    height: 72,
     backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 8,
     borderWidth: 1,
@@ -221,13 +231,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   portraitClip: {
-    width: 80,
-    height: 80,
+    width: 60,
+    height: 60,
     overflow: 'hidden',
   },
   portrait: {
-    width: 400,
-    height: 320,
+    width: 300,
+    height: 240,
     marginLeft: 0,
     marginTop: 0,
   },

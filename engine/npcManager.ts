@@ -221,8 +221,7 @@ function createStationaryNPC(
   layout: LevelLayout,
   isTarget: boolean = false,
 ): NPC {
-  const dirs = [Direction.Down, Direction.Up, Direction.Left, Direction.Right];
-  const dir = dirs[Math.floor(Math.random() * dirs.length)];
+  const dir = Direction.Down;
 
   return {
     id: `npc-${nextId++}`,
@@ -324,18 +323,26 @@ export function spawnCrowdAndTarget(
   crowdCount: number,
   spriteSheetCount: number,
   targetSpriteIndex: number,
-  layout: LevelLayout
+  layout: LevelLayout,
+  targetSpriteIndices?: number[]
 ): NPC[] {
-  const totalCount = crowdCount + 1;
+  const indices = targetSpriteIndices ?? [targetSpriteIndex];
+  const targetCount = indices.length;
+  const totalCount = crowdCount + targetCount;
   const positions = generateGridPositions(layout, totalCount);
   const npcs: NPC[] = [];
 
-  const targetSlot = Math.floor(Math.random() * positions.length);
+  const targetSlots = new Set<number>();
+  while (targetSlots.size < targetCount && targetSlots.size < positions.length) {
+    targetSlots.add(Math.floor(Math.random() * positions.length));
+  }
+  const slotArray = Array.from(targetSlots);
 
   for (let i = 0; i < positions.length; i++) {
     const pos = positions[i];
-    if (i === targetSlot) {
-      npcs.push(createStationaryNPC(pos.x, pos.y, targetSpriteIndex, layout, true));
+    const targetIdx = slotArray.indexOf(i);
+    if (targetIdx !== -1) {
+      npcs.push(createStationaryNPC(pos.x, pos.y, indices[targetIdx], layout, true));
     } else {
       const sheetIdx = Math.floor(Math.random() * spriteSheetCount);
       npcs.push(createStationaryNPC(pos.x, pos.y, sheetIdx, layout));

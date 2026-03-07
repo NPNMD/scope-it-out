@@ -40,7 +40,7 @@ export type GamePhase =
 export type { LevelConfig };
 
 export interface BountyTarget {
-  targetIndex: number;
+  targetIndices: number[];
   bountyIndex: number;
 }
 
@@ -48,26 +48,35 @@ export function getLevelConfig(level: number): LevelConfig {
   return getLevelConfigFromManager(level);
 }
 
-function generateBountyTargets(count: number, usedTargets: number[]): BountyTarget[] {
-  const available: number[] = [];
-  for (let i = 0; i < TARGET_COUNT; i++) {
-    if (!usedTargets.includes(i)) {
-      available.push(i);
-    }
-  }
-  if (available.length < count) {
+function generateBountyTargets(bountyCount: number, targetsPerBounty: number): BountyTarget[] {
+  const bounties: BountyTarget[] = [];
+  const allUsed: number[] = [];
+
+  for (let b = 0; b < bountyCount; b++) {
+    const available: number[] = [];
     for (let i = 0; i < TARGET_COUNT; i++) {
-      if (!available.includes(i)) {
+      if (!allUsed.includes(i)) {
         available.push(i);
       }
     }
+    if (available.length < targetsPerBounty) {
+      for (let i = 0; i < TARGET_COUNT; i++) {
+        if (!available.includes(i)) {
+          available.push(i);
+        }
+      }
+    }
+    const shuffled = [...available].sort(() => Math.random() - 0.5);
+    const selected = shuffled.slice(0, targetsPerBounty);
+    allUsed.push(...selected);
+
+    bounties.push({
+      targetIndices: selected,
+      bountyIndex: b,
+    });
   }
 
-  const shuffled = [...available].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, count).map((targetIndex, bountyIndex) => ({
-    targetIndex,
-    bountyIndex,
-  }));
+  return bounties;
 }
 
 interface GameState {
@@ -99,10 +108,13 @@ interface GameState {
   timeRemaining: number;
   shotsFired: number;
   civiliansKilled: number;
+  targetsKilledInBounty: number;
 }
 
 interface GameStateContextValue extends GameState {
   targetIndex: number;
+  targetIndices: number[];
+  targetsPerBounty: number;
   totalBounties: number;
   effectiveBulletsPerBounty: number;
   effectiveBountyCount: number;
@@ -114,6 +126,7 @@ interface GameStateContextValue extends GameState {
   startLevel: () => void;
   startBounty: () => void;
   fireBullet: () => number;
+  recordTargetKill: () => void;
   completeBounty: (timeElapsed: number, shotsFired: number, civiliansKilled: number) => void;
   failBounty: (reason: 'noAmmo' | 'timeout', timeElapsed: number, shotsFired: number, civiliansKilled: number) => void;
   nextBounty: () => void;
@@ -154,6 +167,7 @@ function createInitialState(): GameState {
     timeRemaining: 0,
     shotsFired: 0,
     civiliansKilled: 0,
+    targetsKilledInBounty: 0,
   };
 }
 
@@ -195,7 +209,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setState(prev => {
       if (!prev.levelConfig) return prev;
       const totalBounties = prev.levelConfig.bountyCount + getTotalExtraBounties(prev.ownedItems);
-      const bounties = generateBountyTargets(totalBounties, []);
+      const targetsPerBounty = prev.levelConfig.targetsPerBounty ?? 3;
+      const bounties = generateBountyTargets(totalBounties, targetsPerBounty);
       return {
         ...prev,
         gamePhase: 'briefing',
@@ -209,6 +224,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         shotsFired: 0,
         civiliansKilled: 0,
         timeRemaining: prev.levelConfig.timeLimit,
+        targetsKilledInBounty: 0,
       };
     });
   }, []);
@@ -219,6 +235,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       gamePhase: 'playing',
       shotsFired: 0,
       civiliansKilled: 0,
+      targetsKilledInBounty: 0,
       timeRemaining: prev.levelConfig?.timeLimit ?? 90,
       bulletsRemaining: (prev.levelConfig?.bulletsPerBounty ?? 3) + getTotalExtraBullets(prev.ownedItems) + getWeaponStats(prev.equippedWeaponId).bulletBonus,
     }));
@@ -235,6 +252,13 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       };
     });
     return remaining;
+  }, []);
+
+  const recordTargetKill = useCallback(() => {
+    setState(prev => ({
+      ...prev,
+      targetsKilledInBounty: prev.targetsKilledInBounty + 1,
+    }));
   }, []);
 
   const completeBounty = useCallback((
@@ -363,6 +387,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         currentBountyResult: null,
         shotsFired: 0,
         civiliansKilled: 0,
+        targetsKilledInBounty: 0,
       };
     });
   }, []);
@@ -480,9 +505,12 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<GameStateContextValue>(() => {
     const currentBounty = state.bounties[state.currentBountyIndex];
+    const tIndices = currentBounty?.targetIndices ?? [0];
     return {
       ...state,
-      targetIndex: currentBounty?.targetIndex ?? 0,
+      targetIndex: tIndices[0] ?? 0,
+      targetIndices: tIndices,
+      targetsPerBounty: state.levelConfig?.targetsPerBounty ?? 3,
       totalBounties: state.bounties.length,
       effectiveBulletsPerBounty,
       effectiveBountyCount,
@@ -492,6 +520,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       startLevel,
       startBounty,
       fireBullet,
+      recordTargetKill,
       completeBounty,
       failBounty,
       nextBounty,
@@ -513,6 +542,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     startLevel,
     startBounty,
     fireBullet,
+    recordTargetKill,
     completeBounty,
     failBounty,
     nextBounty,

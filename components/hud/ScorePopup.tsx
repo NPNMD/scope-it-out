@@ -18,6 +18,8 @@ interface ScorePopupProps {
   multiplier: number;
   visible: boolean;
   onComplete?: () => void;
+  mode?: 'full' | 'quick';
+  runningTotal?: number;
 }
 
 const MULT_COLOR = '#FF4444';
@@ -25,16 +27,30 @@ const MULT_GLOW = '#FFD700';
 const TOTAL_COLOR = GameColors.cashGreen;
 const BASE_COLOR = '#FFFFFF';
 const LABEL_COLOR = GameColors.textMuted;
+const CHIP_BG = 'rgba(30, 30, 60, 0.95)';
+const CHIP_BORDER = 'rgba(100, 100, 180, 0.4)';
 
-const PHASE_BASE_DELAY = 200;
-const PHASE_BASE_DURATION = 700;
-const PHASE_MULT_DELAY = PHASE_BASE_DELAY + PHASE_BASE_DURATION + 350;
-const PHASE_MULT_DURATION = 450;
-const PHASE_TOTAL_DELAY = PHASE_MULT_DELAY + PHASE_MULT_DURATION + 200;
-const PHASE_TOTAL_DURATION = 500;
-const PHASE_FLYOUT_DELAY = PHASE_TOTAL_DELAY + PHASE_TOTAL_DURATION + 500;
-const PHASE_FLYOUT_DURATION = 450;
-const TOTAL_ANIMATION_MS = PHASE_FLYOUT_DELAY + PHASE_FLYOUT_DURATION + 100;
+const QUICK_BASE_DELAY = 100;
+const QUICK_BASE_DURATION = 350;
+const QUICK_MULT_DELAY = QUICK_BASE_DELAY + QUICK_BASE_DURATION + 150;
+const QUICK_MULT_DURATION = 250;
+const QUICK_EQUALS_DELAY = QUICK_MULT_DELAY + QUICK_MULT_DURATION + 100;
+const QUICK_TOTAL_DELAY = QUICK_EQUALS_DELAY + 150;
+const QUICK_TOTAL_DURATION = 300;
+const QUICK_FLYOUT_DELAY = QUICK_TOTAL_DELAY + QUICK_TOTAL_DURATION + 400;
+const QUICK_FLYOUT_DURATION = 350;
+const QUICK_TOTAL_MS = QUICK_FLYOUT_DELAY + QUICK_FLYOUT_DURATION + 100;
+
+const FULL_BASE_DELAY = 200;
+const FULL_BASE_DURATION = 700;
+const FULL_MULT_DELAY = FULL_BASE_DELAY + FULL_BASE_DURATION + 350;
+const FULL_MULT_DURATION = 450;
+const FULL_EQUALS_DELAY = FULL_MULT_DELAY + FULL_MULT_DURATION + 200;
+const FULL_TOTAL_DELAY = FULL_EQUALS_DELAY + 200;
+const FULL_TOTAL_DURATION = 500;
+const FULL_FLYOUT_DELAY = FULL_TOTAL_DELAY + FULL_TOTAL_DURATION + 500;
+const FULL_FLYOUT_DURATION = 450;
+const FULL_TOTAL_MS = FULL_FLYOUT_DELAY + FULL_FLYOUT_DURATION + 100;
 
 function useCountUp(target: number, startDelay: number, duration: number, active: boolean, isDecimal: boolean = false) {
   const [display, setDisplay] = useState(isDecimal ? '0.0' : '0');
@@ -77,18 +93,32 @@ function useCountUp(target: number, startDelay: number, duration: number, active
   return display;
 }
 
-export default function ScorePopup({ baseCash, multiplier, visible, onComplete }: ScorePopupProps) {
+export default function ScorePopup({ baseCash, multiplier, visible, onComplete, mode = 'full', runningTotal }: ScorePopupProps) {
   const total = Math.round(baseCash * multiplier);
+  const isQuick = mode === 'quick';
+
+  const BASE_DELAY = isQuick ? QUICK_BASE_DELAY : FULL_BASE_DELAY;
+  const BASE_DURATION = isQuick ? QUICK_BASE_DURATION : FULL_BASE_DURATION;
+  const MULT_DELAY = isQuick ? QUICK_MULT_DELAY : FULL_MULT_DELAY;
+  const MULT_DURATION = isQuick ? QUICK_MULT_DURATION : FULL_MULT_DURATION;
+  const EQUALS_DELAY = isQuick ? QUICK_EQUALS_DELAY : FULL_EQUALS_DELAY;
+  const TOTAL_DELAY = isQuick ? QUICK_TOTAL_DELAY : FULL_TOTAL_DELAY;
+  const TOTAL_DURATION = isQuick ? QUICK_TOTAL_DURATION : FULL_TOTAL_DURATION;
+  const FLYOUT_DELAY = isQuick ? QUICK_FLYOUT_DELAY : FULL_FLYOUT_DELAY;
+  const FLYOUT_DURATION = isQuick ? QUICK_FLYOUT_DURATION : FULL_FLYOUT_DURATION;
+  const ANIM_TOTAL_MS = isQuick ? QUICK_TOTAL_MS : FULL_TOTAL_MS;
 
   const containerOpacity = useSharedValue(0);
   const containerScale = useSharedValue(0.8);
 
-  const baseLabelOpacity = useSharedValue(0);
-  const baseValueOpacity = useSharedValue(0);
-  const baseValueScale = useSharedValue(0.85);
+  const baseChipOpacity = useSharedValue(0);
+  const baseChipScale = useSharedValue(0.5);
 
-  const multOpacity = useSharedValue(0);
-  const multScale = useSharedValue(0.3);
+  const multChipOpacity = useSharedValue(0);
+  const multChipScale = useSharedValue(0.3);
+
+  const equalsOpacity = useSharedValue(0);
+  const equalsScale = useSharedValue(0.5);
 
   const totalOpacity = useSharedValue(0);
   const totalScale = useSharedValue(0.5);
@@ -98,9 +128,11 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete }
 
   const flashOpacity = useSharedValue(0);
 
-  const baseDisplay = useCountUp(baseCash, PHASE_BASE_DELAY, PHASE_BASE_DURATION, visible);
-  const multDisplay = useCountUp(multiplier, PHASE_MULT_DELAY, PHASE_MULT_DURATION, visible, true);
-  const totalDisplay = useCountUp(total, PHASE_TOTAL_DELAY, PHASE_TOTAL_DURATION, visible);
+  const runningTotalOpacity = useSharedValue(0);
+
+  const baseDisplay = useCountUp(baseCash, BASE_DELAY, BASE_DURATION, visible);
+  const multDisplay = useCountUp(multiplier, MULT_DELAY, MULT_DURATION, visible, true);
+  const totalDisplay = useCountUp(total, TOTAL_DELAY, TOTAL_DURATION, visible);
 
   const handleComplete = useCallback(() => {
     onComplete?.();
@@ -110,65 +142,79 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete }
     if (!visible) {
       containerOpacity.value = 0;
       containerScale.value = 0.8;
-      baseLabelOpacity.value = 0;
-      baseValueOpacity.value = 0;
-      baseValueScale.value = 0.85;
-      multOpacity.value = 0;
-      multScale.value = 0.3;
+      baseChipOpacity.value = 0;
+      baseChipScale.value = 0.5;
+      multChipOpacity.value = 0;
+      multChipScale.value = 0.3;
+      equalsOpacity.value = 0;
+      equalsScale.value = 0.5;
       totalOpacity.value = 0;
       totalScale.value = 0.5;
       flyoutY.value = 0;
       flyoutOpacity.value = 1;
       flashOpacity.value = 0;
+      runningTotalOpacity.value = 0;
       return;
     }
 
-    containerOpacity.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic) });
-    containerScale.value = withSpring(1, { damping: 12, stiffness: 200 });
+    containerOpacity.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
+    containerScale.value = withSpring(1, { damping: 14, stiffness: 220 });
 
-    baseLabelOpacity.value = withDelay(PHASE_BASE_DELAY - 100, withTiming(1, { duration: 200 }));
-    baseValueOpacity.value = withDelay(PHASE_BASE_DELAY, withTiming(1, { duration: 200 }));
-    baseValueScale.value = withDelay(
-      PHASE_BASE_DELAY,
-      withSpring(1, { damping: 10, stiffness: 180 })
+    baseChipOpacity.value = withDelay(BASE_DELAY, withTiming(1, { duration: 150 }));
+    baseChipScale.value = withDelay(
+      BASE_DELAY,
+      withSequence(
+        withSpring(1.15, { damping: 8, stiffness: 300 }),
+        withSpring(1, { damping: 12, stiffness: 200 })
+      )
     );
 
-    multOpacity.value = withDelay(PHASE_MULT_DELAY, withTiming(1, { duration: 150 }));
-    multScale.value = withDelay(
-      PHASE_MULT_DELAY,
+    multChipOpacity.value = withDelay(MULT_DELAY, withTiming(1, { duration: 120 }));
+    multChipScale.value = withDelay(
+      MULT_DELAY,
       withSequence(
-        withSpring(1.4, { damping: 6, stiffness: 300 }),
+        withSpring(1.5, { damping: 6, stiffness: 350 }),
         withSpring(1, { damping: 10, stiffness: 200 })
       )
     );
 
     flashOpacity.value = withDelay(
-      PHASE_MULT_DELAY,
+      MULT_DELAY,
       withSequence(
-        withTiming(0.5, { duration: 80 }),
-        withTiming(0, { duration: 350 })
+        withTiming(0.4, { duration: 60 }),
+        withTiming(0, { duration: 250 })
       )
     );
 
-    totalOpacity.value = withDelay(PHASE_TOTAL_DELAY, withTiming(1, { duration: 200 }));
+    equalsOpacity.value = withDelay(EQUALS_DELAY, withTiming(1, { duration: 100 }));
+    equalsScale.value = withDelay(
+      EQUALS_DELAY,
+      withSpring(1, { damping: 12, stiffness: 250 })
+    );
+
+    totalOpacity.value = withDelay(TOTAL_DELAY, withTiming(1, { duration: 150 }));
     totalScale.value = withDelay(
-      PHASE_TOTAL_DELAY,
+      TOTAL_DELAY,
       withSequence(
-        withSpring(1.3, { damping: 5, stiffness: 250 }),
+        withSpring(1.35, { damping: 5, stiffness: 280 }),
         withSpring(1, { damping: 8, stiffness: 200 })
       )
     );
 
+    if (runningTotal !== undefined) {
+      runningTotalOpacity.value = withDelay(TOTAL_DELAY + 300, withTiming(1, { duration: 300 }));
+    }
+
     flyoutY.value = withDelay(
-      PHASE_FLYOUT_DELAY,
-      withTiming(-120, { duration: PHASE_FLYOUT_DURATION, easing: Easing.in(Easing.cubic) })
+      FLYOUT_DELAY,
+      withTiming(-100, { duration: FLYOUT_DURATION, easing: Easing.in(Easing.cubic) })
     );
     flyoutOpacity.value = withDelay(
-      PHASE_FLYOUT_DELAY,
-      withTiming(0, { duration: PHASE_FLYOUT_DURATION, easing: Easing.in(Easing.quad) })
+      FLYOUT_DELAY,
+      withTiming(0, { duration: FLYOUT_DURATION, easing: Easing.in(Easing.quad) })
     );
 
-    const timer = setTimeout(handleComplete, TOTAL_ANIMATION_MS);
+    const timer = setTimeout(handleComplete, ANIM_TOTAL_MS);
     return () => clearTimeout(timer);
   }, [visible]);
 
@@ -180,18 +226,19 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete }
     ],
   }));
 
-  const baseLabelAnimStyle = useAnimatedStyle(() => ({
-    opacity: baseLabelOpacity.value,
+  const baseChipAnimStyle = useAnimatedStyle(() => ({
+    opacity: baseChipOpacity.value,
+    transform: [{ scale: baseChipScale.value }],
   }));
 
-  const baseValueAnimStyle = useAnimatedStyle(() => ({
-    opacity: baseValueOpacity.value,
-    transform: [{ scale: baseValueScale.value }],
+  const multChipAnimStyle = useAnimatedStyle(() => ({
+    opacity: multChipOpacity.value,
+    transform: [{ scale: multChipScale.value }],
   }));
 
-  const multAnimStyle = useAnimatedStyle(() => ({
-    opacity: multOpacity.value,
-    transform: [{ scale: multScale.value }],
+  const equalsAnimStyle = useAnimatedStyle(() => ({
+    opacity: equalsOpacity.value,
+    transform: [{ scale: equalsScale.value }],
   }));
 
   const totalAnimStyle = useAnimatedStyle(() => ({
@@ -203,38 +250,59 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete }
     opacity: flashOpacity.value,
   }));
 
+  const runningTotalAnimStyle = useAnimatedStyle(() => ({
+    opacity: runningTotalOpacity.value,
+  }));
+
   if (!visible) return null;
+
+  const chipFontSize = isQuick ? 32 : 44;
+  const multFontSize = isQuick ? 28 : 40;
+  const totalFontSize = isQuick ? 38 : 52;
 
   return (
     <View style={styles.overlay} pointerEvents="none">
       <Animated.View style={[styles.flashOverlay, flashAnimStyle]} />
 
       <Animated.View style={[styles.container, containerAnimStyle]}>
-        <Animated.View style={baseLabelAnimStyle}>
-          <Text style={styles.sectionLabel}>BASE</Text>
+        <Animated.View style={[styles.equationRow]}>
+          <Animated.View style={[styles.chip, styles.baseChip, baseChipAnimStyle]}>
+            <Text style={styles.chipLabel}>BASE</Text>
+            <View style={styles.chipValueRow}>
+              <Text style={[styles.chipDollar, { fontSize: chipFontSize * 0.6 }]}>$</Text>
+              <Text style={[styles.chipValue, { fontSize: chipFontSize }]}>{baseDisplay}</Text>
+            </View>
+          </Animated.View>
+
+          <Animated.View style={[styles.operatorChip, multChipAnimStyle]}>
+            <Text style={styles.operatorSymbol}>x</Text>
+          </Animated.View>
+
+          <Animated.View style={[styles.chip, styles.multChip, multChipAnimStyle]}>
+            <Text style={[styles.chipLabel, { color: MULT_COLOR }]}>MULT</Text>
+            <Text style={[styles.multChipValue, { fontSize: multFontSize }]}>{multDisplay}</Text>
+          </Animated.View>
         </Animated.View>
 
-        <Animated.View style={[styles.baseValueContainer, baseValueAnimStyle]}>
-          <Text style={styles.dollarSign}>$</Text>
-          <Text style={styles.baseValue}>{baseDisplay}</Text>
+        <Animated.View style={[styles.equalsRow, equalsAnimStyle]}>
+          <View style={styles.equalsLine} />
+          <Text style={styles.equalsSymbol}>=</Text>
+          <View style={styles.equalsLine} />
         </Animated.View>
 
-        <Animated.View style={[styles.multContainer, multAnimStyle]}>
-          <View style={styles.multRow}>
-            <Text style={styles.multSymbol}>x</Text>
-            <Text style={styles.multValue}>{multDisplay}</Text>
-          </View>
-          <View style={styles.multGlowLine} />
-        </Animated.View>
-
-        <Animated.View style={[styles.totalContainer, totalAnimStyle]}>
-          <View style={styles.totalDivider} />
-          <Text style={styles.totalLabel}>TOTAL</Text>
+        <Animated.View style={[styles.totalChip, totalAnimStyle]}>
           <View style={styles.totalValueRow}>
-            <Text style={styles.totalDollar}>$</Text>
-            <Text style={styles.totalValue}>{totalDisplay}</Text>
+            <Text style={[styles.totalDollar, { fontSize: totalFontSize * 0.65 }]}>$</Text>
+            <Text style={[styles.totalValue, { fontSize: totalFontSize }]}>{totalDisplay}</Text>
           </View>
         </Animated.View>
+
+        {runningTotal !== undefined && (
+          <Animated.View style={[styles.runningTotalRow, runningTotalAnimStyle]}>
+            <Text style={styles.runningTotalLabel}>LEVEL TOTAL</Text>
+            <Text style={styles.runningTotalValue}>${runningTotal.toLocaleString()}</Text>
+          </Animated.View>
+        )}
       </Animated.View>
     </View>
   );
@@ -253,94 +321,117 @@ const styles = StyleSheet.create({
   },
   container: {
     alignItems: 'center',
-    paddingHorizontal: 36,
-    paddingVertical: 28,
-    backgroundColor: 'rgba(10, 10, 10, 0.93)',
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    minWidth: Math.min(SCREEN_W - 48, 300),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.6,
-    shadowRadius: 24,
-    elevation: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    gap: 12,
   },
-  sectionLabel: {
-    color: LABEL_COLOR,
-    fontSize: 11,
-    fontWeight: '700' as const,
-    letterSpacing: 4,
-    marginBottom: 4,
-  },
-  baseValueContainer: {
+  equationRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    marginBottom: 20,
-  },
-  dollarSign: {
-    color: 'rgba(255, 255, 255, 0.45)',
-    fontSize: 28,
-    fontWeight: '700' as const,
-    marginRight: 2,
-  },
-  baseValue: {
-    color: BASE_COLOR,
-    fontSize: 44,
-    fontWeight: '900' as const,
-    fontVariant: ['tabular-nums' as const],
-    letterSpacing: 1,
-  },
-  multContainer: {
     alignItems: 'center',
-    marginBottom: 20,
+    gap: 8,
   },
-  multRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
+  chip: {
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 2,
+    minWidth: 80,
   },
-  multSymbol: {
-    color: MULT_COLOR,
-    fontSize: 30,
-    fontWeight: '800' as const,
-    marginRight: 4,
+  baseChip: {
+    backgroundColor: CHIP_BG,
+    borderColor: CHIP_BORDER,
+    shadowColor: '#4444FF',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
   },
-  multValue: {
-    color: MULT_COLOR,
-    fontSize: 40,
-    fontWeight: '900' as const,
-    fontVariant: ['tabular-nums' as const],
-    letterSpacing: 1,
-    textShadowColor: 'rgba(255, 68, 68, 0.5)',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 12,
-  },
-  multGlowLine: {
-    width: 200,
-    height: 2,
-    backgroundColor: MULT_COLOR,
-    marginTop: 10,
-    borderRadius: 1,
+  multChip: {
+    backgroundColor: 'rgba(60, 15, 15, 0.95)',
+    borderColor: 'rgba(255, 68, 68, 0.5)',
     shadowColor: MULT_COLOR,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 8,
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
+    elevation: 10,
   },
-  totalContainer: {
+  chipLabel: {
+    color: LABEL_COLOR,
+    fontSize: 9,
+    fontWeight: '800' as const,
+    letterSpacing: 3,
+    marginBottom: 2,
+  },
+  chipValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  chipDollar: {
+    color: 'rgba(255, 255, 255, 0.4)',
+    fontWeight: '700' as const,
+    marginRight: 1,
+  },
+  chipValue: {
+    color: BASE_COLOR,
+    fontWeight: '900' as const,
+    fontVariant: ['tabular-nums' as const],
+    letterSpacing: 1,
+  },
+  multChipValue: {
+    color: MULT_COLOR,
+    fontWeight: '900' as const,
+    fontVariant: ['tabular-nums' as const],
+    letterSpacing: 1,
+    textShadowColor: 'rgba(255, 68, 68, 0.6)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
+  },
+  operatorChip: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 68, 68, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 68, 68, 0.4)',
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  totalDivider: {
-    width: 240,
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 14,
+  operatorSymbol: {
+    color: MULT_COLOR,
+    fontSize: 18,
+    fontWeight: '900' as const,
   },
-  totalLabel: {
-    color: TOTAL_COLOR,
-    fontSize: 12,
-    fontWeight: '700' as const,
-    letterSpacing: 4,
-    marginBottom: 6,
+  equalsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    width: Math.min(SCREEN_W - 80, 280),
+  },
+  equalsLine: {
+    flex: 1,
+    height: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 1,
+  },
+  equalsSymbol: {
+    color: 'rgba(255, 255, 255, 0.3)',
+    fontSize: 22,
+    fontWeight: '800' as const,
+  },
+  totalChip: {
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0, 40, 20, 0.95)',
+    borderWidth: 2,
+    borderColor: 'rgba(0, 255, 136, 0.4)',
+    shadowColor: TOTAL_COLOR,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    elevation: 12,
   },
   totalValueRow: {
     flexDirection: 'row',
@@ -348,19 +439,40 @@ const styles = StyleSheet.create({
   },
   totalDollar: {
     color: TOTAL_COLOR,
-    fontSize: 34,
     fontWeight: '700' as const,
     marginRight: 2,
     opacity: 0.7,
   },
   totalValue: {
     color: TOTAL_COLOR,
-    fontSize: 52,
     fontWeight: '900' as const,
     fontVariant: ['tabular-nums' as const],
     letterSpacing: 1,
-    textShadowColor: 'rgba(0, 255, 136, 0.4)',
+    textShadowColor: 'rgba(0, 255, 136, 0.5)',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 16,
+  },
+  runningTotalRow: {
+    alignItems: 'center',
+    marginTop: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  runningTotalLabel: {
+    color: GameColors.textMuted,
+    fontSize: 8,
+    fontWeight: '700' as const,
+    letterSpacing: 2,
+    marginBottom: 2,
+  },
+  runningTotalValue: {
+    color: GameColors.accentGold,
+    fontSize: 16,
+    fontWeight: '800' as const,
+    fontVariant: ['tabular-nums' as const],
   },
 });

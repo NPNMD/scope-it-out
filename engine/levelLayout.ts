@@ -100,57 +100,58 @@ export function isRoadTile(layout: LevelLayout, tileX: number, tileY: number): b
   return false;
 }
 
-export function generatePremadeCity(targetIndex: number = 0): LevelLayout {
-  const worldWidth = 3200;
-  const worldHeight = 1786;
+export interface CityLayoutParams {
+  worldWidth?: number;
+  worldHeight?: number;
+  gridSpacing?: number;
+  crowdDensityModifier?: number;
+  hRoadCount?: number;
+  vRoadCount?: number;
+  roadWidth?: number;
+  sidewalkWidth?: number;
+}
 
-  const S = 3200 / 5504;
+export function generateParameterizedCity(targetIndex: number = 0, params: CityLayoutParams = {}): LevelLayout {
+  const worldWidth = params.worldWidth ?? 3200;
+  const worldHeight = params.worldHeight ?? 1786;
+  const gridSpacing = params.gridSpacing ?? 80;
+  const crowdDensityMod = params.crowdDensityModifier ?? 1.0;
+  const hRoadCount = params.hRoadCount ?? 4;
+  const vRoadCount = params.vRoadCount ?? 5;
+  const roadW = params.roadWidth ?? 155;
+  const SW = params.sidewalkWidth ?? 40;
 
-  const hRoads = [
-    { y1: 245, y2: 400 },
-    { y1: 1136, y2: 1320 },
-    { y1: 1966, y2: 2150 },
-    { y1: 2826, y2: 3000 },
-  ];
-
-  const vRoads = [
-    { x1: 770, x2: 990 },
-    { x1: 1815, x2: 2035 },
-    { x1: 2915, x2: 3135 },
-    { x1: 4017, x2: 4237 },
-    { x1: 5009, x2: 5229 },
-  ];
-
-  const SW = 40;
+  const hSpacing = worldHeight / (hRoadCount + 1);
+  const vSpacing = worldWidth / (vRoadCount + 1);
 
   const sidewalks: RoadArea[] = [];
 
-  for (const hr of hRoads) {
-    const roadTop = Math.round(hr.y1 * S);
-    const roadBot = Math.round(hr.y2 * S);
+  for (let i = 1; i <= hRoadCount; i++) {
+    const roadCenterY = Math.round(i * hSpacing);
+    const roadTop = roadCenterY - Math.round(roadW / 2);
+    const roadBot = roadCenterY + Math.round(roadW / 2);
     sidewalks.push({ x: 0, y: roadTop - SW, width: worldWidth, height: SW });
     sidewalks.push({ x: 0, y: roadBot, width: worldWidth, height: SW });
   }
 
-  for (const vr of vRoads) {
-    const roadLeft = Math.round(vr.x1 * S);
-    const roadRight = Math.round(vr.x2 * S);
+  for (let i = 1; i <= vRoadCount; i++) {
+    const roadCenterX = Math.round(i * vSpacing);
+    const roadLeft = roadCenterX - Math.round(roadW / 2);
+    const roadRight = roadCenterX + Math.round(roadW / 2);
     sidewalks.push({ x: roadLeft - SW, y: 0, width: SW, height: worldHeight });
     sidewalks.push({ x: roadRight, y: 0, width: SW, height: worldHeight });
   }
 
   const crosswalks: RoadArea[] = [];
-  for (const hr of hRoads) {
-    for (const vr of vRoads) {
-      const cx = Math.round(((vr.x1 + vr.x2) / 2) * S);
-      const cy = Math.round(((hr.y1 + hr.y2) / 2) * S);
-      const cw = Math.round((vr.x2 - vr.x1) * S);
-      const ch = Math.round((hr.y2 - hr.y1) * S);
+  for (let hi = 1; hi <= hRoadCount; hi++) {
+    for (let vi = 1; vi <= vRoadCount; vi++) {
+      const cx = Math.round(vi * vSpacing);
+      const cy = Math.round(hi * hSpacing);
       crosswalks.push({
-        x: cx - cw / 2,
-        y: cy - ch / 2,
-        width: cw,
-        height: ch,
+        x: cx - Math.round(roadW / 2),
+        y: cy - Math.round(roadW / 2),
+        width: roadW,
+        height: roadW,
       });
     }
   }
@@ -161,7 +162,6 @@ export function generatePremadeCity(targetIndex: number = 0): LevelLayout {
   const pathSegments: PathSegment[] = [];
   let nodeId = 0;
 
-  const gridSpacing = 80;
   for (let y = 30; y < worldHeight - 30; y += gridSpacing) {
     for (let x = 30; x < worldWidth - 30; x += gridSpacing) {
       const jx = x + (Math.random() - 0.5) * 15;
@@ -206,11 +206,15 @@ export function generatePremadeCity(targetIndex: number = 0): LevelLayout {
     roads: allWalkable,
     pathNodes,
     pathSegments,
-    crowdDensity: 150,
+    crowdDensity: Math.round(150 * crowdDensityMod),
     targetSpriteIndex: targetIndex,
     decoySpriteIndices: [0, 1],
     useBackgroundImage: true,
   };
+}
+
+export function generatePremadeCity(targetIndex: number = 0): LevelLayout {
+  return generateParameterizedCity(targetIndex);
 }
 
 export function generateCityGrid(targetIndex: number = 0): LevelLayout {

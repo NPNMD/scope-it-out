@@ -43,7 +43,8 @@
 - `components/screens/SettingsScreen.tsx` — Sensitivity slider with AsyncStorage persistence
 - `contexts/InputContext.tsx` — Abstract input system (touch PanResponder + web keyboard/mouse + WASD panning)
 - `contexts/GameStateContext.tsx` — Full game state machine: level/bounty phases, item management, scoring, Balatro-style multipliers
-- `engine/levelManager.ts` — Level configs with thresholds, bounty generation, difficulty scaling (8 levels + endless)
+- `engine/levelManager.ts` — Level configs with thresholds, bounty generation, difficulty scaling (8 levels + endless), targetsPerBounty, locationId
+- `engine/locationManager.ts` — 8 themed location layouts (Downtown, Old Quarter, Embassy Row, Market District, Financial Center, Waterfront, Transit Hub, Industrial Zone)
 - `engine/scoreCalculator.ts` — Balatro-style scoring: base cash × multiplier with item effects and performance bonuses
 - `engine/itemSystem.ts` — Item catalog (23 items), categories, effects, inventory management, shop generation
 - `engine/gameLoop.ts` — 60fps requestAnimationFrame loop
@@ -53,13 +54,15 @@
 - `engine/hitDetection.ts` — Point-in-rect collision, z-ordered front-to-back
 - `engine/spriteSheet.ts` — Frame extraction from spritesheets (32x32 frames, 3x render scale)
 - `engine/assetRegistry.ts` — Typed asset registry + target names/descriptors (10 targets, 10 crowd NPCs, 30 env assets)
-- `engine/levelLayout.ts` — City scene generator (3200x2400 world, zone-based building placement)
+- `engine/levelLayout.ts` — City scene generator with parameterized city generation (variable world size, road layout, crowd density)
 - `lib/perlin.ts` — 2D Perlin noise for crosshair sway
 
 ## Architecture Notes
-- Game world renders on a Skia Canvas at 480xDynamic internal resolution (3200x1786 world)
+- Game world renders on a Skia Canvas at 480xDynamic internal resolution (variable world size per location)
+- 8 themed locations with different world sizes, road patterns, and crowd densities
 - City background: premade pixel art image scaled to world dimensions with grayscale ColorMatrix
-- NPCs placed on road/sidewalk areas; stationary with idle animation, scatter on shots
+- Multiple targets per bounty (3-5): all must be eliminated to complete a bounty
+- NPCs placed on road/sidewalk areas; all face south (toward player); scatter on shots
 - Canvas fills entire screen; viewport height adapts to device aspect ratio
 - UI (HUD, menus, shops) is standard React Native above the canvas — always full color
 - Grayscale via Skia ColorMatrix on background and per-NPC; toggled off on target hit
@@ -68,6 +71,8 @@
 - Web: Uses WithSkiaWeb + React.lazy() to defer Skia imports until CanvasKit loaded
 - NPC spritesheets: 160x128 (5 cols x 4 rows of 32x32 frames, 4 directional rows)
 - Target NPC rendered 12% larger with brightness boost for visual distinction
+- Per-kill Balatro-style score popup (base × mult = total) with running level total
+- LevelHud shows targets remaining counter, active items, weapon badge, running score
 
 ## Item System
 - 23 items across 5 categories: Multiplier (6), Resource (4), Scope (4), Score (4), Consumable (5)

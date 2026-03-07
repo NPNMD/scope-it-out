@@ -1,5 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { View, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import ScorePopup from '@/components/hud/ScorePopup';
+import { calculateBountyScore, BountyPerformance } from '@/engine/scoreCalculator';
 import {
   Canvas,
   useImage,
@@ -18,7 +20,7 @@ import {
 } from '@/engine/camera';
 import { NPC, updateNPC, spawnCrowdAndTarget, triggerFlee, triggerScatter } from '@/engine/npcManager';
 import { getCrowdAssets, getTargetAssets, getEnvAsset, CROWD_COUNT } from '@/engine/assetRegistry';
-import { generateCityGrid } from '@/engine/levelLayout';
+import { generateLocationLayout } from '@/engine/locationManager';
 import { ScopeState, createScopeState, updateScopePhysics, toggleZoom as toggleScopeZoom, applyWeaponModifiers, setDynamicMaxZoom } from '@/engine/scopePhysics';
 import { getWeaponStats, getWeaponDefinition } from '@/engine/weaponSystem';
 import { getItemDefinition } from '@/engine/itemSystem';
@@ -42,8 +44,12 @@ export function GameCanvas() {
     updateScopeState,
     updateTimeRemaining,
     targetIndex: stateTargetIndex,
+    targetIndices,
+    targetsPerBounty,
+    targetsKilledInBounty,
     bulletsRemaining,
     fireBullet,
+    recordTargetKill,
     completeBounty,
     failBounty,
     gamePhase,
@@ -51,6 +57,8 @@ export function GameCanvas() {
     currentBountyIndex,
     equippedWeaponId,
     activeConsumableIds,
+    ownedItems,
+    levelScore,
   } = useGameState();
 
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
@@ -100,6 +108,7 @@ export function GameCanvas() {
 
   const bountyKey = `${currentBountyIndex}-${gamePhase}`;
   const targetIndex = stateTargetIndex;
+  const allTargetIndices = targetIndices;
   const crowdDensity = levelConfig?.crowdDensity ?? 150;
   const weaponMods = useMemo(() => getWeaponStats(equippedWeaponId), [equippedWeaponId]);
 
@@ -114,7 +123,8 @@ export function GameCanvas() {
 
   const timeLimit = (levelConfig?.timeLimit ?? 90) + consumableExtraTime;
 
-  const layoutRef = useRef(generateCityGrid(targetIndex));
+  const locationId = levelConfig?.locationId ?? 'downtown';
+  const layoutRef = useRef(generateLocationLayout(locationId, targetIndex));
   const npcsRef = useRef<NPC[]>([]);
   const cameraRef = useRef<Camera>({ x: 0, y: 0, zoom: 1 });
   const scopeRef = useRef<ScopeState>(createScopeState());
@@ -129,6 +139,8 @@ export function GameCanvas() {
   const gameEndedRef = useRef(false);
   const consumablesAppliedRef = useRef(false);
   const intelHighlightTimeRef = useRef(0);
+  const targetsKilledRef = useRef(0);
+  const totalTargetsRef = useRef(targetsPerBounty);
 
   const [, setRenderTick] = useState(0);
   const lastRenderTime = useRef(0);
@@ -140,13 +152,17 @@ export function GameCanvas() {
   const [timeRemaining, setTimeRemaining] = useState(timeLimit);
   const [highlightTarget, setHighlightTarget] = useState(false);
 
+  const [killPopup, setKillPopup] = useState<{ baseCash: number; multiplier: number; runningTotal: number } | null>(null);
+  const [showKillPopup, setShowKillPopup] = useState(false);
+
   useEffect(() => {
     if (gamePhase !== 'playing' || !levelConfig) return;
 
-    const layout = generateCityGrid(targetIndex);
+    const currentLocationId = levelConfig.locationId ?? 'downtown';
+    const layout = generateLocationLayout(currentLocationId, targetIndex);
     layoutRef.current = layout;
 
-    npcsRef.current = spawnCrowdAndTarget(crowdDensity, CROWD_COUNT, targetIndex, layout);
+    npcsRef.current = spawnCrowdAndTarget(crowdDensity, CROWD_COUNT, targetIndex, layout, allTargetIndices);
 
     const cx = layout.worldWidth / 2 - viewportW / 2;
     const cy = layout.worldHeight / 2 - viewportH / 2;
@@ -157,6 +173,8 @@ export function GameCanvas() {
     prevZoomRef.current = false;
     prevScopeActiveRef.current = false;
     setIsScopeActive(false);
+    setShowKillPopup(false);
+    setKillPopup(null);
 
     bulletsRemainingRef.current = bulletsRemaining;
     shotsFiredRef.current = 0;
@@ -165,6 +183,8 @@ export function GameCanvas() {
     gameEndedRef.current = false;
     consumablesAppliedRef.current = false;
     intelHighlightTimeRef.current = 0;
+    targetsKilledRef.current = 0;
+    totalTargetsRef.current = allTargetIndices.length;
 
     let extraTime = 0;
     let extraBullets = 0;
@@ -305,11 +325,38 @@ export function GameCanvas() {
       }
 
       if (hitResult.type === 'target') {
-        gameEndedRef.current = true;
+        targetsKilledRef.current++;
+        recordTargetKill();
         triggerScatter(npcsRef.current, crosshairWorld);
-        setTimeout(() => {
-          completeBounty(timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
-        }, 1500);
+
+        const perf: BountyPerformance = {
+          targetKilled: true,
+          shotsFired: shotsFiredRef.current,
+          civiliansKilled: civiliansKilledRef.current,
+          timeElapsed: timeElapsedRef.current,
+          timeLimit: levelConfig?.timeLimit ?? 90,
+          crowdDensity: levelConfig?.crowdDensity ?? 150,
+          consecutiveKills: 0,
+        };
+        const preview = calculateBountyScore(
+          levelConfig?.baseCashPerBounty ?? 400,
+          perf,
+          ownedItems,
+          activeConsumableIds
+        );
+        setKillPopup({
+          baseCash: preview.adjustedBaseCash + preview.flatCashBonus,
+          multiplier: preview.totalMult,
+          runningTotal: levelScore + preview.bountyScore,
+        });
+        setShowKillPopup(true);
+
+        if (targetsKilledRef.current >= totalTargetsRef.current) {
+          gameEndedRef.current = true;
+          setTimeout(() => {
+            completeBounty(timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
+          }, 1500);
+        }
       } else if (hitResult.type === 'civilian') {
         civiliansKilledRef.current++;
         triggerScatter(npcsRef.current, crosshairWorld);
@@ -318,6 +365,13 @@ export function GameCanvas() {
       }
 
       if (newBullets <= 0 && hitResult.type !== 'target') {
+        gameEndedRef.current = true;
+        setTimeout(() => {
+          failBounty('noAmmo', timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
+        }, 800);
+      }
+
+      if (newBullets <= 0 && hitResult.type === 'target' && targetsKilledRef.current < totalTargetsRef.current) {
         gameEndedRef.current = true;
         setTimeout(() => {
           failBounty('noAmmo', timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
@@ -477,6 +531,20 @@ export function GameCanvas() {
           <Rect x={canvasWidth / 2 - 60} y={canvasHeight / 2 - 10} width={120} height={20} color="#333355" />
         )}
       </Canvas>
+
+      {showKillPopup && killPopup && (
+        <ScorePopup
+          baseCash={killPopup.baseCash}
+          multiplier={killPopup.multiplier}
+          visible={showKillPopup}
+          mode="quick"
+          runningTotal={killPopup.runningTotal}
+          onComplete={() => {
+            setShowKillPopup(false);
+            setKillPopup(null);
+          }}
+        />
+      )}
     </View>
   );
 }

@@ -142,6 +142,8 @@ export default function BountyResultScreen() {
           baseCash={currentBountyResult.adjustedBaseCash + currentBountyResult.flatCashBonus}
           multiplier={currentBountyResult.totalMult}
           visible={true}
+          mode="full"
+          runningTotal={levelScore}
           onComplete={handleScorePopupComplete}
         />
       )}
@@ -151,6 +153,7 @@ export default function BountyResultScreen() {
           baseCash={0}
           multiplier={0}
           visible={true}
+          mode="full"
           onComplete={handleScorePopupComplete}
         />
       )}

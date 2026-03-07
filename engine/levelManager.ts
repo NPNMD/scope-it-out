@@ -1,5 +1,6 @@
 import { TARGET_COUNT } from './assetRegistry';
 import { OwnedItem, getTotalExtraBullets, getTotalExtraBounties } from './itemSystem';
+import { getLocationForLevel } from './locationManager';
 
 export interface LevelConfig {
   level: number;
@@ -11,6 +12,8 @@ export interface LevelConfig {
   timeLimit: number;
   difficultyLabel: string;
   isEndless: boolean;
+  targetsPerBounty: number;
+  locationId: string;
 }
 
 export interface BountyConfig {
@@ -23,14 +26,14 @@ export interface BountyConfig {
 }
 
 const LEVEL_TABLE: Omit<LevelConfig, 'isEndless'>[] = [
-  { level: 1, threshold: 1500, bountyCount: 3, bulletsPerBounty: 3, baseCashPerBounty: 400, crowdDensity: 100, timeLimit: 90, difficultyLabel: 'Routine' },
-  { level: 2, threshold: 3000, bountyCount: 3, bulletsPerBounty: 3, baseCashPerBounty: 600, crowdDensity: 120, timeLimit: 85, difficultyLabel: 'Routine' },
-  { level: 3, threshold: 6000, bountyCount: 3, bulletsPerBounty: 3, baseCashPerBounty: 900, crowdDensity: 140, timeLimit: 75, difficultyLabel: 'Standard' },
-  { level: 4, threshold: 10000, bountyCount: 4, bulletsPerBounty: 3, baseCashPerBounty: 1200, crowdDensity: 160, timeLimit: 70, difficultyLabel: 'Standard' },
-  { level: 5, threshold: 16000, bountyCount: 4, bulletsPerBounty: 3, baseCashPerBounty: 1500, crowdDensity: 180, timeLimit: 60, difficultyLabel: 'Challenging' },
-  { level: 6, threshold: 24000, bountyCount: 4, bulletsPerBounty: 3, baseCashPerBounty: 2000, crowdDensity: 200, timeLimit: 55, difficultyLabel: 'Dangerous' },
-  { level: 7, threshold: 35000, bountyCount: 5, bulletsPerBounty: 3, baseCashPerBounty: 2500, crowdDensity: 220, timeLimit: 50, difficultyLabel: 'Dangerous' },
-  { level: 8, threshold: 50000, bountyCount: 5, bulletsPerBounty: 3, baseCashPerBounty: 3000, crowdDensity: 250, timeLimit: 45, difficultyLabel: 'Lethal' },
+  { level: 1, threshold: 1500, bountyCount: 3, bulletsPerBounty: 5, baseCashPerBounty: 400, crowdDensity: 100, timeLimit: 90, difficultyLabel: 'Routine', targetsPerBounty: 3, locationId: 'downtown' },
+  { level: 2, threshold: 3000, bountyCount: 3, bulletsPerBounty: 5, baseCashPerBounty: 600, crowdDensity: 120, timeLimit: 85, difficultyLabel: 'Routine', targetsPerBounty: 3, locationId: 'old-quarter' },
+  { level: 3, threshold: 6000, bountyCount: 3, bulletsPerBounty: 6, baseCashPerBounty: 900, crowdDensity: 140, timeLimit: 75, difficultyLabel: 'Standard', targetsPerBounty: 3, locationId: 'embassy-row' },
+  { level: 4, threshold: 10000, bountyCount: 4, bulletsPerBounty: 6, baseCashPerBounty: 1200, crowdDensity: 160, timeLimit: 70, difficultyLabel: 'Standard', targetsPerBounty: 4, locationId: 'market-district' },
+  { level: 5, threshold: 16000, bountyCount: 4, bulletsPerBounty: 7, baseCashPerBounty: 1500, crowdDensity: 180, timeLimit: 60, difficultyLabel: 'Challenging', targetsPerBounty: 4, locationId: 'financial-center' },
+  { level: 6, threshold: 24000, bountyCount: 4, bulletsPerBounty: 7, baseCashPerBounty: 2000, crowdDensity: 200, timeLimit: 55, difficultyLabel: 'Dangerous', targetsPerBounty: 4, locationId: 'waterfront' },
+  { level: 7, threshold: 35000, bountyCount: 5, bulletsPerBounty: 8, baseCashPerBounty: 2500, crowdDensity: 220, timeLimit: 50, difficultyLabel: 'Dangerous', targetsPerBounty: 5, locationId: 'transit-hub' },
+  { level: 8, threshold: 50000, bountyCount: 5, bulletsPerBounty: 8, baseCashPerBounty: 3000, crowdDensity: 250, timeLimit: 45, difficultyLabel: 'Lethal', targetsPerBounty: 5, locationId: 'industrial-zone' },
 ];
 
 const MAX_CROWD_DENSITY = 250;
@@ -56,16 +59,19 @@ export function getLevelConfig(level: number): LevelConfig {
   const baseCash = 3000 + endlessLevel * ENDLESS_BASE_CASH_INCREMENT;
   const timeLimit = Math.max(MIN_TIME_LIMIT, 45 - (endlessLevel - 1) * 3);
 
+  const location = getLocationForLevel(level);
   return {
     level,
     threshold,
     bountyCount: 5,
-    bulletsPerBounty: 3,
+    bulletsPerBounty: 8,
     baseCashPerBounty: baseCash,
     crowdDensity: MAX_CROWD_DENSITY,
     timeLimit,
     difficultyLabel: 'Lethal',
     isEndless: true,
+    targetsPerBounty: 5,
+    locationId: location.id,
   };
 }
 

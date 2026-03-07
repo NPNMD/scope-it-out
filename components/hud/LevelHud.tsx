@@ -77,6 +77,27 @@ function WeaponBadge({ weaponId }: { weaponId: string }) {
   );
 }
 
+function RunningScore({ score }: { score: number }) {
+  return (
+    <View style={styles.runningScoreRow}>
+      <MaterialCommunityIcons name="cash-multiple" size={14} color={GameColors.cashGreen} />
+      <Text style={styles.runningScoreValue}>${score.toLocaleString()}</Text>
+    </View>
+  );
+}
+
+function TargetsRemaining({ killed, total }: { killed: number; total: number }) {
+  const remaining = total - killed;
+  return (
+    <View style={styles.targetsRow}>
+      <Ionicons name="people-outline" size={14} color={GameColors.accentRed} />
+      <Text style={styles.targetsText}>
+        {remaining}/{total}
+      </Text>
+    </View>
+  );
+}
+
 export default function LevelHud() {
   const {
     currentLevel,
@@ -89,6 +110,8 @@ export default function LevelHud() {
     isEndless,
     ownedItems,
     equippedWeaponId,
+    targetsKilledInBounty,
+    targetsPerBounty,
   } = useGameState();
 
   const threshold = levelConfig?.threshold ?? 0;
@@ -96,6 +119,8 @@ export default function LevelHud() {
 
   return (
     <View style={styles.container}>
+      <ActiveItems ownedItems={ownedItems} />
+
       <View style={styles.topRow}>
         <View style={styles.levelBadge}>
           <Text style={styles.levelText}>
@@ -114,13 +139,18 @@ export default function LevelHud() {
         </View>
 
         <BulletIndicator total={effectiveBulletsPerBounty} remaining={bulletsRemaining} />
+
+        {targetsPerBounty > 1 && (
+          <TargetsRemaining killed={targetsKilledInBounty} total={targetsPerBounty} />
+        )}
       </View>
 
-      <WeaponBadge weaponId={equippedWeaponId} />
+      <View style={styles.middleRow}>
+        <WeaponBadge weaponId={equippedWeaponId} />
+        <RunningScore score={levelScore} />
+      </View>
 
       <ThresholdBar score={levelScore} threshold={threshold} />
-
-      <ActiveItems ownedItems={ownedItems} />
     </View>
   );
 }
@@ -259,5 +289,33 @@ const styles = StyleSheet.create({
     fontWeight: '600' as const,
     color: GameColors.textSecondary,
     maxWidth: 100,
+  },
+  middleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  runningScoreRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  runningScoreValue: {
+    color: GameColors.cashGreen,
+    fontSize: 13,
+    fontWeight: '800' as const,
+    fontVariant: ['tabular-nums'] as any,
+    letterSpacing: 0.5,
+  },
+  targetsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  targetsText: {
+    color: GameColors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700' as const,
+    fontVariant: ['tabular-nums'] as any,
   },
 });

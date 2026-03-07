@@ -17,6 +17,7 @@ import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 import { useGameState } from '@/contexts/GameStateContext';
 import { getOwnedPermanentItems, getOwnedConsumables, ItemDefinition } from '@/engine/itemSystem';
 import { getWeaponDefinition } from '@/engine/weaponSystem';
+import { getLocation } from '@/engine/locationManager';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -88,6 +89,7 @@ export default function LevelStartScreen() {
 
   const weapon = getWeaponDefinition(equippedWeaponId);
   const weaponIcon = weapon ? WEAPON_ICON_MAP[weapon.icon] : null;
+  const location = getLocation(levelConfig?.locationId ?? 'downtown');
 
   const curtainProgress = useSharedValue(0);
   const levelNumberScale = useSharedValue(3);
@@ -95,6 +97,7 @@ export default function LevelStartScreen() {
   const thresholdOpacity = useSharedValue(0);
   const thresholdScale = useSharedValue(0.8);
   const difficultyOpacity = useSharedValue(0);
+  const locationOpacity = useSharedValue(0);
   const lineWidth = useSharedValue(0);
   const beginOpacity = useSharedValue(0);
   const beginScale = useSharedValue(0.9);
@@ -112,6 +115,7 @@ export default function LevelStartScreen() {
     ));
 
     difficultyOpacity.value = withDelay(500, withTiming(1, { duration: 400 }));
+    locationOpacity.value = withDelay(350, withTiming(1, { duration: 400 }));
 
     lineWidth.value = withDelay(600, withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) }));
 
@@ -142,6 +146,10 @@ export default function LevelStartScreen() {
 
   const difficultyStyle = useAnimatedStyle(() => ({
     opacity: difficultyOpacity.value,
+  }));
+
+  const locationStyle = useAnimatedStyle(() => ({
+    opacity: locationOpacity.value,
   }));
 
   const lineStyle = useAnimatedStyle(() => ({
@@ -195,6 +203,11 @@ export default function LevelStartScreen() {
           <Animated.View style={levelNumberStyle}>
             <Text style={styles.levelLabel}>LEVEL</Text>
             <Text style={styles.levelNumber}>{currentLevel}</Text>
+          </Animated.View>
+
+          <Animated.View style={locationStyle}>
+            <Text style={styles.locationName}>{location.name.toUpperCase()}</Text>
+            <Text style={styles.locationDesc}>{location.description}</Text>
           </Animated.View>
 
           <Animated.View style={[styles.dividerLine, lineStyle]} />
@@ -343,6 +356,21 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(255, 34, 68, 0.5)',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 30,
+  },
+  locationName: {
+    fontSize: 16,
+    fontWeight: '800' as const,
+    color: GameColors.textPrimary,
+    letterSpacing: 4,
+    textAlign: 'center' as const,
+    marginTop: 8,
+  },
+  locationDesc: {
+    fontSize: 11,
+    fontWeight: '500' as const,
+    color: GameColors.textMuted,
+    textAlign: 'center' as const,
+    marginTop: 4,
   },
   dividerLine: {
     height: 2,
