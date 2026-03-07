@@ -1,29 +1,39 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useGameState } from '@/contexts/GameStateContext';
 import { TARGET_NAMES, TARGET_DESCRIPTORS, getTargetAsset } from '@/engine/assetRegistry';
-import { getDifficultyLabel } from '@/engine/contractManager';
 import { GameColors } from '@/constants/colors';
 
 export default function BriefingScreen() {
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
-  const { currentContract, startContract } = useGameState();
+  const {
+    targetIndex,
+    currentLevel,
+    currentBountyIndex,
+    totalBounties,
+    bulletsRemaining,
+    effectiveBulletsPerBounty,
+    levelScore,
+    levelConfig,
+    startBounty,
+  } = useGameState();
 
-  if (!currentContract) return null;
-
-  const { targetIndex, difficulty, timeLimit, reward, contractIndex } = currentContract;
   const targetName = TARGET_NAMES[targetIndex] ?? 'Unknown';
   const descriptors = TARGET_DESCRIPTORS[targetIndex] ?? [];
-  const diffLabel = getDifficultyLabel(difficulty);
   const portraitSource = getTargetAsset(targetIndex);
+  const threshold = levelConfig?.threshold ?? 0;
 
   return (
     <View style={[styles.container, { paddingTop: topInset + 20, paddingBottom: bottomInset + 20 }]}>
-      <Text style={styles.headerLabel}>CLASSIFIED</Text>
-      <Text style={styles.contractNumber}>CONTRACT #{contractIndex + 1}</Text>
+      <View style={styles.bountyHeader}>
+        <Text style={styles.headerLabel}>BOUNTY</Text>
+        <Text style={styles.bountyCount}>{currentBountyIndex + 1} / {totalBounties}</Text>
+      </View>
+      <Text style={styles.levelLabel}>LEVEL {currentLevel}</Text>
 
       <View style={styles.dossierCard}>
         <View style={styles.portraitSection}>
@@ -56,37 +66,51 @@ export default function BriefingScreen() {
 
       <View style={styles.detailsRow}>
         <View style={styles.detailBox}>
-          <Text style={styles.detailLabel}>DIFFICULTY</Text>
-          <Text style={[styles.detailValue, { color: getDifficultyColor(difficulty) }]}>{diffLabel}</Text>
+          <Ionicons name="disc-outline" size={16} color={GameColors.accentGold} />
+          <Text style={styles.detailLabel}>BULLETS</Text>
+          <Text style={styles.detailValue}>{effectiveBulletsPerBounty}</Text>
         </View>
         <View style={styles.detailBox}>
-          <Text style={styles.detailLabel}>TIME LIMIT</Text>
-          <Text style={styles.detailValue}>{timeLimit}s</Text>
+          <Ionicons name="time-outline" size={16} color={GameColors.textSecondary} />
+          <Text style={styles.detailLabel}>TIME</Text>
+          <Text style={styles.detailValue}>{levelConfig?.timeLimit ?? 90}s</Text>
         </View>
         <View style={styles.detailBox}>
-          <Text style={styles.detailLabel}>REWARD</Text>
-          <Text style={[styles.detailValue, { color: GameColors.cashGreen }]}>${reward}</Text>
+          <Ionicons name="cash-outline" size={16} color={GameColors.cashGreen} />
+          <Text style={styles.detailLabel}>BASE</Text>
+          <Text style={[styles.detailValue, { color: GameColors.cashGreen }]}>${levelConfig?.baseCashPerBounty ?? 0}</Text>
+        </View>
+      </View>
+
+      <View style={styles.progressSection}>
+        <View style={styles.progressHeader}>
+          <Text style={styles.progressLabel}>LEVEL PROGRESS</Text>
+          <Text style={styles.progressValues}>
+            <Text style={{ color: GameColors.cashGreen }}>${levelScore.toLocaleString()}</Text>
+            <Text style={{ color: GameColors.textMuted }}> / ${threshold.toLocaleString()}</Text>
+          </Text>
+        </View>
+        <View style={styles.progressTrack}>
+          <View
+            style={[
+              styles.progressFill,
+              { width: `${Math.min((levelScore / Math.max(threshold, 1)) * 100, 100)}%` },
+            ]}
+          />
         </View>
       </View>
 
       <TouchableOpacity
         style={styles.acceptButton}
-        onPress={startContract}
+        onPress={startBounty}
         activeOpacity={0.7}
         testID="accept-contract-button"
       >
-        <Text style={styles.acceptText}>ACCEPT CONTRACT</Text>
+        <Ionicons name="crosshair-outline" size={20} color="#FFFFFF" />
+        <Text style={styles.acceptText}>BEGIN HUNT</Text>
       </TouchableOpacity>
     </View>
   );
-}
-
-function getDifficultyColor(difficulty: number): string {
-  if (difficulty <= 2) return GameColors.tierSafe;
-  if (difficulty <= 4) return '#FFAA00';
-  if (difficulty <= 6) return GameColors.tierRisky;
-  if (difficulty <= 8) return '#FF6644';
-  return GameColors.tierDeadly;
 }
 
 const styles = StyleSheet.create({
@@ -96,14 +120,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 24,
   },
+  bountyHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
+    marginBottom: 2,
+  },
   headerLabel: {
     color: GameColors.accentRed,
     fontSize: 14,
     fontWeight: '700' as const,
     letterSpacing: 6,
-    marginBottom: 4,
   },
-  contractNumber: {
+  bountyCount: {
+    color: GameColors.textPrimary,
+    fontSize: 18,
+    fontWeight: '800' as const,
+  },
+  levelLabel: {
     color: GameColors.textSecondary,
     fontSize: 12,
     letterSpacing: 3,
@@ -189,7 +223,7 @@ const styles = StyleSheet.create({
     gap: 12,
     width: '100%',
     maxWidth: 400,
-    marginBottom: 32,
+    marginBottom: 20,
   },
   detailBox: {
     flex: 1,
@@ -199,23 +233,57 @@ const styles = StyleSheet.create({
     borderColor: GameColors.hudBorder,
     padding: 12,
     alignItems: 'center',
+    gap: 4,
   },
   detailLabel: {
     color: GameColors.textSecondary,
     fontSize: 9,
     letterSpacing: 2,
-    marginBottom: 4,
   },
   detailValue: {
     color: GameColors.textPrimary,
     fontSize: 16,
     fontWeight: '700' as const,
   },
+  progressSection: {
+    width: '100%',
+    maxWidth: 400,
+    marginBottom: 32,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  progressLabel: {
+    color: GameColors.textSecondary,
+    fontSize: 10,
+    letterSpacing: 2,
+  },
+  progressValues: {
+    fontSize: 13,
+    fontWeight: '700' as const,
+  },
+  progressTrack: {
+    height: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: GameColors.cashGreen,
+    borderRadius: 3,
+  },
   acceptButton: {
     backgroundColor: GameColors.accentRed,
     paddingVertical: 16,
     paddingHorizontal: 48,
     borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   acceptText: {
     color: '#FFFFFF',

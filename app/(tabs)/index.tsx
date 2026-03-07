@@ -5,9 +5,12 @@ import { useInput } from '@/contexts/InputContext';
 import { useGameState } from '@/contexts/GameStateContext';
 import DossierCard from '@/components/hud/DossierCard';
 import TouchControls from '@/components/hud/TouchControls';
+import LevelHud from '@/components/hud/LevelHud';
 import TitleScreen from '@/components/screens/TitleScreen';
 import BriefingScreen from '@/components/screens/BriefingScreen';
-import ResultsScreen from '@/components/screens/ResultsScreen';
+import LevelStartScreen from '@/components/screens/LevelStartScreen';
+import BountyResultScreen from '@/components/screens/BountyResultScreen';
+import ShopScreen from '@/components/screens/ShopScreen';
 import GameOverScreen from '@/components/screens/GameOverScreen';
 import SettingsScreen from '@/components/screens/SettingsScreen';
 import { GameColors } from '@/constants/colors';
@@ -70,7 +73,7 @@ function GameHUDOverlay() {
 
   return (
     <View style={[styles.hudOverlay, { pointerEvents: 'box-none' }]}>
-      <View style={[styles.topHud, { top: topInset + 12, pointerEvents: 'box-none' }]}>
+      <View style={[styles.topHud, { top: topInset + 8, pointerEvents: 'box-none' }]}>
         <View style={styles.dossierCorner}>
           <DossierCard targetIndex={targetIndex} />
         </View>
@@ -78,6 +81,9 @@ function GameHUDOverlay() {
           <TimerDisplay timeRemaining={timeRemaining} />
         </View>
         <BreathMeter scopeState={scopeState} />
+      </View>
+      <View style={[styles.levelHudPosition, { top: topInset + 72, pointerEvents: 'box-none' }]}>
+        <LevelHud />
       </View>
       <TouchControls />
     </View>
@@ -120,12 +126,20 @@ export default function GameScreen() {
   switch (gamePhase) {
     case 'menu':
       return <TitleScreen />;
+    case 'levelStart':
+      return <LevelStartScreen />;
     case 'briefing':
       return <BriefingScreen />;
     case 'playing':
       return <PlayingScreen />;
-    case 'results':
-      return <ResultsScreen />;
+    case 'bountyResult':
+      return <BountyResultScreen />;
+    case 'levelComplete':
+      return <BountyResultScreen />;
+    case 'levelFailed':
+      return <BountyResultScreen />;
+    case 'shop':
+      return <ShopScreen />;
     case 'gameover':
       return <GameOverScreen />;
     case 'settings':
@@ -169,6 +183,10 @@ const styles = StyleSheet.create({
   dossierCorner: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  levelHudPosition: {
+    position: 'absolute',
+    left: 12,
   },
 });
 

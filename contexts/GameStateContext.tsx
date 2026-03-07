@@ -1,37 +1,120 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, ReactNode } from 'react';
 import { ScopeState, createScopeState } from '@/engine/scopePhysics';
+import { TARGET_COUNT } from '@/engine/assetRegistry';
 import {
-  Contract,
-  ContractResult,
-  FailReason,
-  generateContract,
-  calculateResult,
-  MAX_FAILURES,
-} from '@/engine/contractManager';
+  OwnedItem,
+  ItemDefinition,
+  getItemDefinition,
+  getTotalExtraBullets,
+  getTotalExtraBounties,
+  canAddPermanentItem,
+  canAddConsumable,
+  getSellPrice,
+} from '@/engine/itemSystem';
+import {
+  BountyPerformance,
+  ScoreBreakdown,
+  calculateBountyScore,
+  applyPerfectionistBonus,
+} from '@/engine/scoreCalculator';
+import { getLevelConfig as getLevelConfigFromManager, LevelConfig } from '@/engine/levelManager';
 
-export type GamePhase = 'menu' | 'briefing' | 'playing' | 'results' | 'gameover' | 'settings';
+export type GamePhase =
+  | 'menu'
+  | 'levelStart'
+  | 'briefing'
+  | 'playing'
+  | 'bountyResult'
+  | 'levelComplete'
+  | 'levelFailed'
+  | 'shop'
+  | 'gameover'
+  | 'settings';
+
+export type { LevelConfig };
+
+export interface BountyTarget {
+  targetIndex: number;
+  bountyIndex: number;
+}
+
+export function getLevelConfig(level: number): LevelConfig {
+  return getLevelConfigFromManager(level);
+}
+
+function generateBountyTargets(count: number, usedTargets: number[]): BountyTarget[] {
+  const available: number[] = [];
+  for (let i = 0; i < TARGET_COUNT; i++) {
+    if (!usedTargets.includes(i)) {
+      available.push(i);
+    }
+  }
+  if (available.length < count) {
+    for (let i = 0; i < TARGET_COUNT; i++) {
+      if (!available.includes(i)) {
+        available.push(i);
+      }
+    }
+  }
+
+  const shuffled = [...available].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, count).map((targetIndex, bountyIndex) => ({
+    targetIndex,
+    bountyIndex,
+  }));
+}
 
 interface GameState {
   gamePhase: GamePhase;
-  currentContract: Contract | null;
-  contractIndex: number;
-  totalScore: number;
-  failCount: number;
-  contractsCompleted: number;
-  contractResult: ContractResult | null;
+  previousPhase: GamePhase | null;
+
+  currentLevel: number;
+  levelConfig: LevelConfig | null;
+  isEndless: boolean;
+
+  bounties: BountyTarget[];
+  currentBountyIndex: number;
+  bountiesRemaining: number;
+  bulletsRemaining: number;
+
+  levelScore: number;
+  totalRunScore: number;
+  runCash: number;
+
+  ownedItems: OwnedItem[];
+  activeConsumableIds: string[];
+  consecutiveKills: number;
+
+  currentBountyResult: ScoreBreakdown | null;
+  levelScoreBreakdowns: ScoreBreakdown[];
+
   scopeState: ScopeState;
   timeRemaining: number;
+  shotsFired: number;
+  civiliansKilled: number;
 }
 
 interface GameStateContextValue extends GameState {
   targetIndex: number;
+  totalBounties: number;
+  effectiveBulletsPerBounty: number;
+  effectiveBountyCount: number;
+
   updateScopeState: (state: ScopeState) => void;
   updateTimeRemaining: (time: number) => void;
+
   startRun: () => void;
-  startContract: () => void;
-  completeContract: (timeElapsed: number, shotsFired: number, civiliansKilled: number) => void;
-  failContract: (reason: FailReason, timeElapsed: number, shotsFired: number, civiliansKilled: number) => void;
-  nextContract: () => void;
+  startLevel: () => void;
+  startBounty: () => void;
+  fireBullet: () => number;
+  completeBounty: (timeElapsed: number, shotsFired: number, civiliansKilled: number) => void;
+  failBounty: (reason: 'noAmmo' | 'timeout', timeElapsed: number, shotsFired: number, civiliansKilled: number) => void;
+  nextBounty: () => void;
+  proceedFromLevelResult: () => void;
+  buyItem: (itemDef: ItemDefinition) => boolean;
+  sellItem: (definitionId: string) => void;
+  useConsumable: (definitionId: string) => void;
+  exitShop: () => void;
   returnToMenu: () => void;
   openSettings: () => void;
   closeSettings: () => void;
@@ -42,19 +125,41 @@ const GameStateContext = createContext<GameStateContextValue | null>(null);
 function createInitialState(): GameState {
   return {
     gamePhase: 'menu',
-    currentContract: null,
-    contractIndex: 0,
-    totalScore: 0,
-    failCount: 0,
-    contractsCompleted: 0,
-    contractResult: null,
+    previousPhase: null,
+    currentLevel: 0,
+    levelConfig: null,
+    isEndless: false,
+    bounties: [],
+    currentBountyIndex: 0,
+    bountiesRemaining: 0,
+    bulletsRemaining: 0,
+    levelScore: 0,
+    totalRunScore: 0,
+    runCash: 0,
+    ownedItems: [],
+    activeConsumableIds: [],
+    consecutiveKills: 0,
+    currentBountyResult: null,
+    levelScoreBreakdowns: [],
     scopeState: createScopeState(),
     timeRemaining: 0,
+    shotsFired: 0,
+    civiliansKilled: 0,
   };
 }
 
 export function GameStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<GameState>(createInitialState);
+
+  const effectiveBulletsPerBounty = useMemo(() => {
+    const base = state.levelConfig?.bulletsPerBounty ?? 3;
+    return base + getTotalExtraBullets(state.ownedItems);
+  }, [state.levelConfig, state.ownedItems]);
+
+  const effectiveBountyCount = useMemo(() => {
+    const base = state.levelConfig?.bountyCount ?? 3;
+    return base + getTotalExtraBounties(state.ownedItems);
+  }, [state.levelConfig, state.ownedItems]);
 
   const updateScopeState = useCallback((scopeState: ScopeState) => {
     setState(prev => ({ ...prev, scopeState }));
@@ -65,76 +170,273 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const startRun = useCallback(() => {
-    const contract = generateContract(0);
+    const level = 1;
+    const config = getLevelConfig(level);
     setState({
       ...createInitialState(),
-      gamePhase: 'briefing',
-      currentContract: contract,
-      contractIndex: 0,
+      gamePhase: 'levelStart',
+      currentLevel: level,
+      levelConfig: config,
     });
   }, []);
 
-  const startContract = useCallback(() => {
-    setState(prev => ({ ...prev, gamePhase: 'playing' }));
-  }, []);
-
-  const completeContract = useCallback((
-    timeElapsed: number,
-    shotsFired: number,
-    civiliansKilled: number
-  ) => {
+  const startLevel = useCallback(() => {
     setState(prev => {
-      if (!prev.currentContract) return prev;
-      const result = calculateResult(
-        prev.currentContract,
-        true, false, false,
-        timeElapsed, shotsFired, civiliansKilled
-      );
-      return {
-        ...prev,
-        gamePhase: 'results',
-        contractResult: result,
-        totalScore: prev.totalScore + result.scoreEarned,
-        contractsCompleted: prev.contractsCompleted + 1,
-      };
-    });
-  }, []);
-
-  const failContract = useCallback((
-    reason: FailReason,
-    timeElapsed: number,
-    shotsFired: number,
-    civiliansKilled: number
-  ) => {
-    setState(prev => {
-      if (!prev.currentContract) return prev;
-      const result = calculateResult(
-        prev.currentContract,
-        false,
-        reason === 'escaped',
-        reason === 'timeout',
-        timeElapsed, shotsFired, civiliansKilled
-      );
-      const newFailCount = prev.failCount + 1;
-      return {
-        ...prev,
-        gamePhase: newFailCount >= MAX_FAILURES ? 'gameover' : 'results',
-        contractResult: result,
-        failCount: newFailCount,
-      };
-    });
-  }, []);
-
-  const nextContract = useCallback(() => {
-    setState(prev => {
-      const nextIdx = prev.contractIndex + 1;
-      const contract = generateContract(nextIdx);
+      if (!prev.levelConfig) return prev;
+      const totalBounties = prev.levelConfig.bountyCount + getTotalExtraBounties(prev.ownedItems);
+      const bounties = generateBountyTargets(totalBounties, []);
       return {
         ...prev,
         gamePhase: 'briefing',
-        currentContract: contract,
-        contractIndex: nextIdx,
-        contractResult: null,
+        bounties,
+        currentBountyIndex: 0,
+        bountiesRemaining: totalBounties,
+        bulletsRemaining: prev.levelConfig.bulletsPerBounty + getTotalExtraBullets(prev.ownedItems),
+        levelScore: 0,
+        levelScoreBreakdowns: [],
+        currentBountyResult: null,
+        shotsFired: 0,
+        civiliansKilled: 0,
+        timeRemaining: prev.levelConfig.timeLimit,
+      };
+    });
+  }, []);
+
+  const startBounty = useCallback(() => {
+    setState(prev => ({
+      ...prev,
+      gamePhase: 'playing',
+      shotsFired: 0,
+      civiliansKilled: 0,
+      timeRemaining: prev.levelConfig?.timeLimit ?? 90,
+      bulletsRemaining: (prev.levelConfig?.bulletsPerBounty ?? 3) + getTotalExtraBullets(prev.ownedItems),
+    }));
+  }, []);
+
+  const fireBullet = useCallback((): number => {
+    let remaining = 0;
+    setState(prev => {
+      remaining = Math.max(0, prev.bulletsRemaining - 1);
+      return {
+        ...prev,
+        bulletsRemaining: remaining,
+        shotsFired: prev.shotsFired + 1,
+      };
+    });
+    return remaining;
+  }, []);
+
+  const completeBounty = useCallback((
+    timeElapsed: number,
+    shotsFired: number,
+    civiliansKilled: number
+  ) => {
+    setState(prev => {
+      if (!prev.levelConfig) return prev;
+
+      const performance: BountyPerformance = {
+        targetKilled: true,
+        shotsFired,
+        civiliansKilled,
+        timeElapsed,
+        timeLimit: prev.levelConfig.timeLimit,
+        crowdDensity: prev.levelConfig.crowdDensity,
+        consecutiveKills: prev.consecutiveKills + 1,
+      };
+
+      const scoreBreakdown = calculateBountyScore(
+        prev.levelConfig.baseCashPerBounty,
+        performance,
+        prev.ownedItems,
+        prev.activeConsumableIds
+      );
+
+      const newLevelScore = prev.levelScore + scoreBreakdown.bountyScore;
+      const newBountiesRemaining = prev.bountiesRemaining - 1;
+
+      const newBreakdowns = [...prev.levelScoreBreakdowns, scoreBreakdown];
+
+      const consumedIds = prev.activeConsumableIds;
+      const newOwnedItems = prev.ownedItems.filter(item => {
+        const def = getItemDefinition(item.definitionId);
+        if (def?.duration === 'consumable' && consumedIds.includes(item.definitionId)) {
+          return false;
+        }
+        return true;
+      });
+
+      return {
+        ...prev,
+        gamePhase: 'bountyResult' as GamePhase,
+        currentBountyResult: scoreBreakdown,
+        levelScore: newLevelScore,
+        totalRunScore: prev.totalRunScore + scoreBreakdown.bountyScore,
+        runCash: prev.runCash + scoreBreakdown.bountyScore,
+        bountiesRemaining: newBountiesRemaining,
+        consecutiveKills: prev.consecutiveKills + 1,
+        levelScoreBreakdowns: newBreakdowns,
+        ownedItems: newOwnedItems,
+        activeConsumableIds: [],
+      };
+    });
+  }, []);
+
+  const failBounty = useCallback((
+    _reason: 'noAmmo' | 'timeout',
+    timeElapsed: number,
+    shotsFired: number,
+    civiliansKilled: number
+  ) => {
+    setState(prev => {
+      if (!prev.levelConfig) return prev;
+
+      const performance: BountyPerformance = {
+        targetKilled: false,
+        shotsFired,
+        civiliansKilled,
+        timeElapsed,
+        timeLimit: prev.levelConfig.timeLimit,
+        crowdDensity: prev.levelConfig.crowdDensity,
+        consecutiveKills: 0,
+      };
+
+      const scoreBreakdown = calculateBountyScore(
+        prev.levelConfig.baseCashPerBounty,
+        performance,
+        prev.ownedItems,
+        []
+      );
+
+      const newBountiesRemaining = prev.bountiesRemaining - 1;
+      const newBreakdowns = [...prev.levelScoreBreakdowns, scoreBreakdown];
+
+      return {
+        ...prev,
+        gamePhase: 'bountyResult' as GamePhase,
+        currentBountyResult: scoreBreakdown,
+        bountiesRemaining: newBountiesRemaining,
+        consecutiveKills: 0,
+        levelScoreBreakdowns: newBreakdowns,
+        activeConsumableIds: [],
+      };
+    });
+  }, []);
+
+  const nextBounty = useCallback(() => {
+    setState(prev => {
+      if (prev.bountiesRemaining <= 0) {
+        if (!prev.levelConfig) return prev;
+        const thresholdMet = prev.levelScore >= prev.levelConfig.threshold;
+        if (thresholdMet) {
+          const perfectionist = applyPerfectionistBonus(prev.levelScoreBreakdowns, prev.ownedItems);
+          return {
+            ...prev,
+            gamePhase: 'levelComplete' as GamePhase,
+            levelScore: prev.levelScore + perfectionist.bonusScore,
+            totalRunScore: prev.totalRunScore + perfectionist.bonusScore,
+            runCash: prev.runCash + perfectionist.bonusScore,
+          };
+        } else {
+          return {
+            ...prev,
+            gamePhase: 'levelFailed' as GamePhase,
+          };
+        }
+      }
+
+      const nextIdx = prev.currentBountyIndex + 1;
+      return {
+        ...prev,
+        gamePhase: 'briefing' as GamePhase,
+        currentBountyIndex: nextIdx,
+        currentBountyResult: null,
+        shotsFired: 0,
+        civiliansKilled: 0,
+      };
+    });
+  }, []);
+
+  const proceedFromLevelResult = useCallback(() => {
+    setState(prev => {
+      if (prev.gamePhase === 'levelComplete') {
+        return {
+          ...prev,
+          gamePhase: 'shop' as GamePhase,
+        };
+      }
+      return {
+        ...prev,
+        gamePhase: 'gameover' as GamePhase,
+      };
+    });
+  }, []);
+
+  const buyItem = useCallback((itemDef: ItemDefinition): boolean => {
+    let success = false;
+    setState(prev => {
+      if (prev.runCash < itemDef.cost) return prev;
+
+      if (itemDef.duration === 'permanent' && !canAddPermanentItem(prev.ownedItems)) return prev;
+      if (itemDef.duration === 'consumable' && !canAddConsumable(prev.ownedItems)) return prev;
+
+      const newItem: OwnedItem = {
+        definitionId: itemDef.id,
+        acquiredAtLevel: prev.currentLevel,
+      };
+
+      success = true;
+      return {
+        ...prev,
+        runCash: prev.runCash - itemDef.cost,
+        ownedItems: [...prev.ownedItems, newItem],
+      };
+    });
+    return success;
+  }, []);
+
+  const sellItem = useCallback((definitionId: string) => {
+    setState(prev => {
+      const def = getItemDefinition(definitionId);
+      if (!def) return prev;
+      const sellPrice = getSellPrice(def);
+      const idx = prev.ownedItems.findIndex(item => item.definitionId === definitionId);
+      if (idx === -1) return prev;
+      const newOwned = [...prev.ownedItems];
+      newOwned.splice(idx, 1);
+      return {
+        ...prev,
+        runCash: prev.runCash + sellPrice,
+        ownedItems: newOwned,
+      };
+    });
+  }, []);
+
+  const useConsumable = useCallback((definitionId: string) => {
+    setState(prev => {
+      const owned = prev.ownedItems.find(item => item.definitionId === definitionId);
+      if (!owned) return prev;
+      const def = getItemDefinition(definitionId);
+      if (!def || def.duration !== 'consumable') return prev;
+      return {
+        ...prev,
+        activeConsumableIds: [...prev.activeConsumableIds, definitionId],
+      };
+    });
+  }, []);
+
+  const exitShop = useCallback(() => {
+    setState(prev => {
+      const nextLevel = prev.currentLevel + 1;
+      const config = getLevelConfig(nextLevel);
+      const isEndless = nextLevel > 8;
+      return {
+        ...prev,
+        gamePhase: 'levelStart' as GamePhase,
+        currentLevel: nextLevel,
+        levelConfig: config,
+        isEndless,
+        currentBountyResult: null,
+        levelScoreBreakdowns: [],
       };
     });
   }, []);
@@ -144,27 +446,59 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openSettings = useCallback(() => {
-    setState(prev => ({ ...prev, gamePhase: 'settings' }));
+    setState(prev => ({ ...prev, previousPhase: prev.gamePhase, gamePhase: 'settings' as GamePhase }));
   }, []);
 
   const closeSettings = useCallback(() => {
-    setState(prev => ({ ...prev, gamePhase: 'menu' }));
+    setState(prev => ({ ...prev, gamePhase: prev.previousPhase ?? 'menu', previousPhase: null }));
   }, []);
 
-  const value = useMemo<GameStateContextValue>(() => ({
-    ...state,
-    targetIndex: state.currentContract?.targetIndex ?? 0,
+  const value = useMemo<GameStateContextValue>(() => {
+    const currentBounty = state.bounties[state.currentBountyIndex];
+    return {
+      ...state,
+      targetIndex: currentBounty?.targetIndex ?? 0,
+      totalBounties: state.bounties.length,
+      effectiveBulletsPerBounty: (state.levelConfig?.bulletsPerBounty ?? 3) + getTotalExtraBullets(state.ownedItems),
+      effectiveBountyCount: (state.levelConfig?.bountyCount ?? 3) + getTotalExtraBounties(state.ownedItems),
+      updateScopeState,
+      updateTimeRemaining,
+      startRun,
+      startLevel,
+      startBounty,
+      fireBullet,
+      completeBounty,
+      failBounty,
+      nextBounty,
+      proceedFromLevelResult,
+      buyItem,
+      sellItem,
+      useConsumable,
+      exitShop,
+      returnToMenu,
+      openSettings,
+      closeSettings,
+    };
+  }, [
+    state,
     updateScopeState,
     updateTimeRemaining,
     startRun,
-    startContract,
-    completeContract,
-    failContract,
-    nextContract,
+    startLevel,
+    startBounty,
+    fireBullet,
+    completeBounty,
+    failBounty,
+    nextBounty,
+    proceedFromLevelResult,
+    buyItem,
+    sellItem,
+    useConsumable,
+    exitShop,
     returnToMenu,
     openSettings,
     closeSettings,
-  }), [state, updateScopeState, updateTimeRemaining, startRun, startContract, completeContract, failContract, nextContract, returnToMenu, openSettings, closeSettings]);
+  ]);
 
   return (
     <GameStateContext.Provider value={value}>

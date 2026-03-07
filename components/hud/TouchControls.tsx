@@ -2,6 +2,7 @@ import React from 'react';
 import { View, TouchableOpacity, Text, Platform, StyleSheet } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useInput } from '@/contexts/InputContext';
+import { useGameState } from '@/contexts/GameStateContext';
 import { GameColors } from '@/constants/colors';
 
 function WebKeyHints() {
@@ -27,6 +28,28 @@ function WebKeyHints() {
   );
 }
 
+function BulletDisplay({ bullets, maxBullets }: { bullets: number; maxBullets: number }) {
+  const icons = [];
+  for (let i = 0; i < maxBullets; i++) {
+    const spent = i >= bullets;
+    icons.push(
+      <View key={i} style={[styles.bulletIcon, spent && styles.bulletSpent]}>
+        <MaterialCommunityIcons
+          name="bullet"
+          size={18}
+          color={spent ? GameColors.textMuted : GameColors.accentGold}
+        />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.bulletContainer}>
+      <View style={styles.bulletRow}>{icons}</View>
+      <Text style={styles.bulletText}>{bullets}</Text>
+    </View>
+  );
+}
+
 export default function TouchControls() {
   const {
     onBreathHoldStart,
@@ -37,7 +60,10 @@ export default function TouchControls() {
     inputState,
   } = useInput();
 
+  const { bulletsRemaining, effectiveBulletsPerBounty } = useGameState();
+
   const scopeOn = inputState.isScopeActive;
+  const noBullets = bulletsRemaining <= 0;
 
   return (
     <View style={[styles.container, { pointerEvents: 'box-none' }]}>
@@ -54,6 +80,10 @@ export default function TouchControls() {
             color={scopeOn ? GameColors.crosshairRed : GameColors.textPrimary}
           />
         </TouchableOpacity>
+
+        {scopeOn && (
+          <BulletDisplay bullets={bulletsRemaining} maxBullets={effectiveBulletsPerBounty} />
+        )}
       </View>
 
       <View style={[styles.rightGroup, { pointerEvents: 'box-none' }]}>
@@ -75,13 +105,14 @@ export default function TouchControls() {
 
         {scopeOn && (
           <TouchableOpacity
-            style={[styles.button, styles.fireButton]}
-            onPressIn={onFire}
-            onPressOut={onFireEnd}
-            activeOpacity={0.7}
+            style={[styles.button, styles.fireButton, noBullets && styles.fireDisabled]}
+            onPressIn={noBullets ? undefined : onFire}
+            onPressOut={noBullets ? undefined : onFireEnd}
+            activeOpacity={noBullets ? 1 : 0.7}
+            disabled={noBullets}
             testID="fire-button"
           >
-            <Ionicons name="locate" size={32} color={GameColors.crosshairRed} />
+            <Ionicons name="locate" size={32} color={noBullets ? GameColors.textMuted : GameColors.crosshairRed} />
           </TouchableOpacity>
         )}
       </View>
@@ -143,6 +174,40 @@ const styles = StyleSheet.create({
     borderRadius: (BUTTON_SIZE + 8) / 2,
     borderColor: GameColors.accentRed,
     borderWidth: 2,
+  },
+  fireDisabled: {
+    borderColor: GameColors.textMuted,
+    backgroundColor: 'rgba(20, 20, 30, 0.4)',
+    opacity: 0.5,
+  },
+  bulletContainer: {
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: 'rgba(20, 20, 30, 0.7)',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: GameColors.hudBorder,
+  },
+  bulletRow: {
+    flexDirection: 'row' as const,
+    gap: 2,
+  },
+  bulletIcon: {
+    width: 20,
+    height: 20,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  bulletSpent: {
+    opacity: 0.3,
+  },
+  bulletText: {
+    color: GameColors.accentGold,
+    fontSize: 11,
+    fontWeight: '700' as const,
+    marginTop: 2,
   },
   webHintsContainer: {
     position: 'absolute',

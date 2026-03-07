@@ -1,21 +1,30 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { GameColors } from '@/constants/colors';
 import { useGameState } from '@/contexts/GameStateContext';
+import { getItemDefinition } from '@/engine/itemSystem';
 
 export default function GameOverScreen() {
-  const { contractsCompleted, totalScore, startRun, returnToMenu } = useGameState();
+  const insets = useSafeAreaInsets();
+  const topInset = Platform.OS === 'web' ? 67 : insets.top;
+  const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
+  const { currentLevel, totalRunScore, ownedItems, startRun, returnToMenu } = useGameState();
+
+  const permanentItems = ownedItems
+    .map(o => getItemDefinition(o.definitionId))
+    .filter((d): d is NonNullable<typeof d> => d !== undefined && d.duration === 'permanent');
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: topInset + 20, paddingBottom: bottomInset + 20 }]}>
       <View style={styles.scanlineOverlay} />
 
       <View style={styles.headerSection}>
         <Ionicons name="skull-outline" size={48} color={GameColors.accentRed} />
-        <Text style={styles.title}>MISSION FAILED</Text>
+        <Text style={styles.title}>RUN OVER</Text>
         <View style={styles.headerLine} />
-        <Text style={styles.subtitle}>OPERATION TERMINATED</Text>
+        <Text style={styles.subtitle}>SCORE THRESHOLD NOT MET</Text>
       </View>
 
       <View style={styles.summaryPanel}>
@@ -23,27 +32,37 @@ export default function GameOverScreen() {
         <View style={styles.divider} />
 
         <View style={styles.statRow}>
-          <Text style={styles.statLabel}>CONTRACTS COMPLETED</Text>
-          <Text style={styles.statValue}>{contractsCompleted}</Text>
+          <Text style={styles.statLabel}>LEVEL REACHED</Text>
+          <Text style={styles.statValue}>{currentLevel}</Text>
         </View>
 
         <View style={styles.statRow}>
           <Text style={styles.statLabel}>TOTAL SCORE</Text>
           <Text style={[styles.statValue, { color: GameColors.cashGreen }]}>
-            {totalScore.toLocaleString()}
+            ${totalRunScore.toLocaleString()}
           </Text>
         </View>
 
-        <View style={styles.statRow}>
-          <Text style={styles.statLabel}>FAILURES</Text>
-          <Text style={[styles.statValue, { color: GameColors.accentRed }]}>3</Text>
-        </View>
+        {permanentItems.length > 0 && (
+          <>
+            <View style={styles.divider} />
+            <Text style={styles.itemsLabel}>ITEMS COLLECTED</Text>
+            <View style={styles.itemsRow}>
+              {permanentItems.map((item, i) => (
+                <View key={i} style={styles.itemBadge}>
+                  <Text style={styles.itemName}>{item.name}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
       </View>
 
       <View style={styles.actions}>
         <Pressable
           style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed]}
           onPress={startRun}
+          testID="try-again-button"
         >
           <Ionicons name="reload" size={20} color={GameColors.background} />
           <Text style={styles.primaryButtonText}>TRY AGAIN</Text>
@@ -52,6 +71,7 @@ export default function GameOverScreen() {
         <Pressable
           style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}
           onPress={returnToMenu}
+          testID="main-menu-button"
         >
           <Ionicons name="home-outline" size={20} color={GameColors.textSecondary} />
           <Text style={styles.secondaryButtonText}>MAIN MENU</Text>
@@ -95,7 +115,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600' as const,
     color: GameColors.textMuted,
-    letterSpacing: 6,
+    letterSpacing: 4,
   },
   summaryPanel: {
     width: '100%',
@@ -135,6 +155,31 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '800' as const,
     color: GameColors.textPrimary,
+  },
+  itemsLabel: {
+    fontSize: 10,
+    fontWeight: '600' as const,
+    color: GameColors.textSecondary,
+    letterSpacing: 2,
+    marginBottom: 8,
+  },
+  itemsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  itemBadge: {
+    backgroundColor: 'rgba(255, 170, 0, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 170, 0, 0.3)',
+    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  itemName: {
+    color: GameColors.accentGold,
+    fontSize: 11,
+    fontWeight: '600' as const,
   },
   actions: {
     width: '100%',

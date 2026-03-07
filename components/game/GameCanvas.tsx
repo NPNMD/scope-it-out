@@ -39,10 +39,14 @@ export function GameCanvas() {
   const {
     updateScopeState,
     updateTimeRemaining,
-    currentContract,
-    completeContract,
-    failContract,
+    targetIndex: stateTargetIndex,
+    bulletsRemaining,
+    fireBullet,
+    completeBounty,
+    failBounty,
     gamePhase,
+    levelConfig,
+    currentBountyIndex,
   } = useGameState();
 
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
@@ -90,10 +94,10 @@ export function GameCanvas() {
 
   const envImages = useMemo(() => ({} as Record<string, any>), []);
 
-  const contractKey = currentContract?.contractIndex ?? -1;
-  const targetIndex = currentContract?.targetIndex ?? 0;
-  const crowdDensity = currentContract?.crowdDensity ?? 150;
-  const timeLimit = currentContract?.timeLimit ?? 90;
+  const bountyKey = `${currentBountyIndex}-${gamePhase}`;
+  const targetIndex = stateTargetIndex;
+  const crowdDensity = levelConfig?.crowdDensity ?? 150;
+  const timeLimit = levelConfig?.timeLimit ?? 90;
 
   const layoutRef = useRef(generateCityGrid(targetIndex));
   const npcsRef = useRef<NPC[]>([]);
@@ -103,6 +107,7 @@ export function GameCanvas() {
   const shakeRef = useRef<ScreenShake>({ active: false, duration: 0, elapsed: 0, intensity: 0, offsetX: 0, offsetY: 0 });
   const prevZoomRef = useRef(inputState.isZoomToggled);
 
+  const bulletsRemainingRef = useRef(0);
   const shotsFiredRef = useRef(0);
   const civiliansKilledRef = useRef(0);
   const timeElapsedRef = useRef(0);
@@ -118,7 +123,7 @@ export function GameCanvas() {
   const [timeRemaining, setTimeRemaining] = useState(timeLimit);
 
   useEffect(() => {
-    if (gamePhase !== 'playing' || !currentContract) return;
+    if (gamePhase !== 'playing' || !levelConfig) return;
 
     const layout = generateCityGrid(targetIndex);
     layoutRef.current = layout;
@@ -135,6 +140,7 @@ export function GameCanvas() {
     prevScopeActiveRef.current = false;
     setIsScopeActive(false);
 
+    bulletsRemainingRef.current = bulletsRemaining;
     shotsFiredRef.current = 0;
     civiliansKilledRef.current = 0;
     timeElapsedRef.current = 0;
@@ -144,8 +150,8 @@ export function GameCanvas() {
     setScopeState(scopeRef.current);
     setSplatDecals([]);
     setScreenShake(shakeRef.current);
-    setTimeRemaining(currentContract.timeLimit);
-  }, [contractKey, gamePhase]);
+    setTimeRemaining(levelConfig.timeLimit);
+  }, [bountyKey]);
 
   const layout = layoutRef.current;
 
@@ -166,7 +172,7 @@ export function GameCanvas() {
 
     if (remaining <= 0) {
       gameEndedRef.current = true;
-      failContract('timeout', timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
+      failBounty('timeout', timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
       return;
     }
 
@@ -224,6 +230,12 @@ export function GameCanvas() {
 
     const fired = consumeFire();
     if (fired && scopeOn) {
+      if (bulletsRemainingRef.current <= 0) {
+        return;
+      }
+
+      const newBullets = fireBullet();
+      bulletsRemainingRef.current = newBullets;
       shotsFiredRef.current++;
 
       const crosshairWorldX = cameraRef.current.x + (viewportW / 2 + scopeRef.current.swayX) / cameraRef.current.zoom;
@@ -248,13 +260,20 @@ export function GameCanvas() {
         gameEndedRef.current = true;
         triggerScatter(npcsRef.current, crosshairWorld);
         setTimeout(() => {
-          completeContract(timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
+          completeBounty(timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
         }, 1500);
       } else if (hitResult.type === 'civilian') {
         civiliansKilledRef.current++;
         triggerScatter(npcsRef.current, crosshairWorld);
       } else {
         triggerScatter(npcsRef.current, crosshairWorld, 100);
+      }
+
+      if (newBullets <= 0 && hitResult.type !== 'target') {
+        gameEndedRef.current = true;
+        setTimeout(() => {
+          failBounty('noAmmo', timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
+        }, 800);
       }
     }
 
@@ -277,7 +296,7 @@ export function GameCanvas() {
       updateTimeRemaining(tr);
       setRenderTick(t => t + 1);
     }
-  }, [scale, viewportW, viewportH, inputState.isHoldingBreath, inputState.isZoomToggled, inputState.isScopeActive, timeLimit, completeContract, failContract, updateTimeRemaining, MAP_ZOOM]);
+  }, [scale, viewportW, viewportH, inputState.isHoldingBreath, inputState.isZoomToggled, inputState.isScopeActive, timeLimit, completeBounty, failBounty, fireBullet, updateTimeRemaining, MAP_ZOOM]);
 
   const isPlaying = gamePhase === 'playing' && !gameEndedRef.current;
   useGameLoop(update, isPlaying);
