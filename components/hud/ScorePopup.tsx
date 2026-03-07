@@ -31,24 +31,28 @@ const CHIP_BG = 'rgba(30, 30, 60, 0.95)';
 const CHIP_BORDER = 'rgba(100, 100, 180, 0.4)';
 
 const QUICK_BASE_DELAY = 100;
-const QUICK_BASE_DURATION = 350;
-const QUICK_MULT_DELAY = QUICK_BASE_DELAY + QUICK_BASE_DURATION + 150;
-const QUICK_MULT_DURATION = 250;
-const QUICK_EQUALS_DELAY = QUICK_MULT_DELAY + QUICK_MULT_DURATION + 100;
-const QUICK_TOTAL_DELAY = QUICK_EQUALS_DELAY + 150;
-const QUICK_TOTAL_DURATION = 300;
-const QUICK_FLYOUT_DELAY = QUICK_TOTAL_DELAY + QUICK_TOTAL_DURATION + 400;
+const QUICK_BASE_DURATION = 300;
+const QUICK_MULT_DELAY = QUICK_BASE_DELAY + QUICK_BASE_DURATION + 100;
+const QUICK_MULT_DURATION = 200;
+const QUICK_MULT_IMPACT = QUICK_MULT_DELAY + 80;
+const QUICK_EQUALS_DELAY = QUICK_MULT_IMPACT + 250;
+const QUICK_TOTAL_DELAY = QUICK_EQUALS_DELAY + 120;
+const QUICK_TOTAL_DURATION = 250;
+const QUICK_TOTAL_IMPACT = QUICK_TOTAL_DELAY + 60;
+const QUICK_FLYOUT_DELAY = QUICK_TOTAL_IMPACT + 500;
 const QUICK_FLYOUT_DURATION = 350;
 const QUICK_TOTAL_MS = QUICK_FLYOUT_DELAY + QUICK_FLYOUT_DURATION + 100;
 
 const FULL_BASE_DELAY = 200;
-const FULL_BASE_DURATION = 700;
-const FULL_MULT_DELAY = FULL_BASE_DELAY + FULL_BASE_DURATION + 350;
-const FULL_MULT_DURATION = 450;
-const FULL_EQUALS_DELAY = FULL_MULT_DELAY + FULL_MULT_DURATION + 200;
-const FULL_TOTAL_DELAY = FULL_EQUALS_DELAY + 200;
-const FULL_TOTAL_DURATION = 500;
-const FULL_FLYOUT_DELAY = FULL_TOTAL_DELAY + FULL_TOTAL_DURATION + 500;
+const FULL_BASE_DURATION = 600;
+const FULL_MULT_DELAY = FULL_BASE_DELAY + FULL_BASE_DURATION + 300;
+const FULL_MULT_DURATION = 400;
+const FULL_MULT_IMPACT = FULL_MULT_DELAY + 100;
+const FULL_EQUALS_DELAY = FULL_MULT_IMPACT + 350;
+const FULL_TOTAL_DELAY = FULL_EQUALS_DELAY + 180;
+const FULL_TOTAL_DURATION = 450;
+const FULL_TOTAL_IMPACT = FULL_TOTAL_DELAY + 80;
+const FULL_FLYOUT_DELAY = FULL_TOTAL_IMPACT + 600;
 const FULL_FLYOUT_DURATION = 450;
 const FULL_TOTAL_MS = FULL_FLYOUT_DELAY + FULL_FLYOUT_DURATION + 100;
 
@@ -101,9 +105,11 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete, 
   const BASE_DURATION = isQuick ? QUICK_BASE_DURATION : FULL_BASE_DURATION;
   const MULT_DELAY = isQuick ? QUICK_MULT_DELAY : FULL_MULT_DELAY;
   const MULT_DURATION = isQuick ? QUICK_MULT_DURATION : FULL_MULT_DURATION;
+  const MULT_IMPACT = isQuick ? QUICK_MULT_IMPACT : FULL_MULT_IMPACT;
   const EQUALS_DELAY = isQuick ? QUICK_EQUALS_DELAY : FULL_EQUALS_DELAY;
   const TOTAL_DELAY = isQuick ? QUICK_TOTAL_DELAY : FULL_TOTAL_DELAY;
   const TOTAL_DURATION = isQuick ? QUICK_TOTAL_DURATION : FULL_TOTAL_DURATION;
+  const TOTAL_IMPACT = isQuick ? QUICK_TOTAL_IMPACT : FULL_TOTAL_IMPACT;
   const FLYOUT_DELAY = isQuick ? QUICK_FLYOUT_DELAY : FULL_FLYOUT_DELAY;
   const FLYOUT_DURATION = isQuick ? QUICK_FLYOUT_DURATION : FULL_FLYOUT_DURATION;
   const ANIM_TOTAL_MS = isQuick ? QUICK_TOTAL_MS : FULL_TOTAL_MS;
@@ -113,9 +119,14 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete, 
 
   const baseChipOpacity = useSharedValue(0);
   const baseChipScale = useSharedValue(0.5);
+  const baseChipTranslateX = useSharedValue(-40);
 
   const multChipOpacity = useSharedValue(0);
   const multChipScale = useSharedValue(0.3);
+  const multChipTranslateX = useSharedValue(40);
+
+  const operatorOpacity = useSharedValue(0);
+  const operatorScale = useSharedValue(0.3);
 
   const equalsOpacity = useSharedValue(0);
   const equalsScale = useSharedValue(0.5);
@@ -127,6 +138,7 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete, 
   const flyoutOpacity = useSharedValue(1);
 
   const flashOpacity = useSharedValue(0);
+  const multPulseScale = useSharedValue(1);
 
   const runningTotalOpacity = useSharedValue(0);
 
@@ -144,8 +156,12 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete, 
       containerScale.value = 0.8;
       baseChipOpacity.value = 0;
       baseChipScale.value = 0.5;
+      baseChipTranslateX.value = -40;
       multChipOpacity.value = 0;
       multChipScale.value = 0.3;
+      multChipTranslateX.value = 40;
+      operatorOpacity.value = 0;
+      operatorScale.value = 0.3;
       equalsOpacity.value = 0;
       equalsScale.value = 0.5;
       totalOpacity.value = 0;
@@ -153,6 +169,7 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete, 
       flyoutY.value = 0;
       flyoutOpacity.value = 1;
       flashOpacity.value = 0;
+      multPulseScale.value = 1;
       runningTotalOpacity.value = 0;
       return;
     }
@@ -160,49 +177,93 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete, 
     containerOpacity.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
     containerScale.value = withSpring(1, { damping: 14, stiffness: 220 });
 
-    baseChipOpacity.value = withDelay(BASE_DELAY, withTiming(1, { duration: 150 }));
+    baseChipOpacity.value = withDelay(BASE_DELAY, withTiming(1, { duration: 100 }));
     baseChipScale.value = withDelay(
       BASE_DELAY,
       withSequence(
-        withSpring(1.15, { damping: 8, stiffness: 300 }),
-        withSpring(1, { damping: 12, stiffness: 200 })
+        withTiming(1.2, { duration: 80, easing: Easing.out(Easing.cubic) }),
+        withSpring(1, { damping: 8, stiffness: 200 })
+      )
+    );
+    baseChipTranslateX.value = withDelay(
+      BASE_DELAY,
+      withSpring(0, { damping: 12, stiffness: 280 })
+    );
+
+    operatorOpacity.value = withDelay(MULT_DELAY - 50, withTiming(1, { duration: 80 }));
+    operatorScale.value = withDelay(
+      MULT_DELAY - 50,
+      withSequence(
+        withSpring(1.3, { damping: 6, stiffness: 400 }),
+        withSpring(1, { damping: 10, stiffness: 200 })
       )
     );
 
-    multChipOpacity.value = withDelay(MULT_DELAY, withTiming(1, { duration: 120 }));
+    multChipOpacity.value = withDelay(MULT_DELAY, withTiming(1, { duration: 80 }));
     multChipScale.value = withDelay(
       MULT_DELAY,
       withSequence(
-        withSpring(1.5, { damping: 6, stiffness: 350 }),
+        withTiming(1.8, { duration: 60, easing: Easing.out(Easing.cubic) }),
+        withSpring(1, { damping: 6, stiffness: 180 })
+      )
+    );
+    multChipTranslateX.value = withDelay(
+      MULT_DELAY,
+      withSpring(0, { damping: 10, stiffness: 300 })
+    );
+
+    flashOpacity.value = withDelay(
+      MULT_IMPACT,
+      withSequence(
+        withTiming(0.5, { duration: 40, easing: Easing.out(Easing.quad) }),
+        withTiming(0, { duration: 200, easing: Easing.in(Easing.quad) })
+      )
+    );
+
+    multPulseScale.value = withDelay(
+      MULT_IMPACT,
+      withSequence(
+        withTiming(1.08, { duration: 60, easing: Easing.out(Easing.cubic) }),
+        withSpring(1, { damping: 8, stiffness: 200 })
+      )
+    );
+
+    equalsOpacity.value = withDelay(EQUALS_DELAY, withTiming(1, { duration: 80 }));
+    equalsScale.value = withDelay(
+      EQUALS_DELAY,
+      withSequence(
+        withTiming(1.3, { duration: 60, easing: Easing.out(Easing.cubic) }),
+        withSpring(1, { damping: 12, stiffness: 250 })
+      )
+    );
+
+    totalOpacity.value = withDelay(TOTAL_DELAY, withTiming(1, { duration: 100 }));
+    totalScale.value = withDelay(
+      TOTAL_DELAY,
+      withSequence(
+        withTiming(1.6, { duration: 80, easing: Easing.out(Easing.cubic) }),
+        withSpring(1.0, { damping: 5, stiffness: 160 })
+      )
+    );
+
+    multPulseScale.value = withDelay(
+      TOTAL_IMPACT,
+      withSequence(
+        withTiming(1.06, { duration: 50 }),
         withSpring(1, { damping: 10, stiffness: 200 })
       )
     );
 
     flashOpacity.value = withDelay(
-      MULT_DELAY,
+      TOTAL_IMPACT,
       withSequence(
-        withTiming(0.4, { duration: 60 }),
-        withTiming(0, { duration: 250 })
-      )
-    );
-
-    equalsOpacity.value = withDelay(EQUALS_DELAY, withTiming(1, { duration: 100 }));
-    equalsScale.value = withDelay(
-      EQUALS_DELAY,
-      withSpring(1, { damping: 12, stiffness: 250 })
-    );
-
-    totalOpacity.value = withDelay(TOTAL_DELAY, withTiming(1, { duration: 150 }));
-    totalScale.value = withDelay(
-      TOTAL_DELAY,
-      withSequence(
-        withSpring(1.35, { damping: 5, stiffness: 280 }),
-        withSpring(1, { damping: 8, stiffness: 200 })
+        withTiming(0.3, { duration: 30 }),
+        withTiming(0, { duration: 180 })
       )
     );
 
     if (runningTotal !== undefined) {
-      runningTotalOpacity.value = withDelay(TOTAL_DELAY + 300, withTiming(1, { duration: 300 }));
+      runningTotalOpacity.value = withDelay(TOTAL_IMPACT + 200, withTiming(1, { duration: 300 }));
     }
 
     flyoutY.value = withDelay(
@@ -221,19 +282,30 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete, 
   const containerAnimStyle = useAnimatedStyle(() => ({
     opacity: containerOpacity.value * flyoutOpacity.value,
     transform: [
-      { scale: containerScale.value },
+      { scale: containerScale.value * multPulseScale.value },
       { translateY: flyoutY.value },
     ],
   }));
 
   const baseChipAnimStyle = useAnimatedStyle(() => ({
     opacity: baseChipOpacity.value,
-    transform: [{ scale: baseChipScale.value }],
+    transform: [
+      { scale: baseChipScale.value },
+      { translateX: baseChipTranslateX.value },
+    ],
+  }));
+
+  const operatorAnimStyle = useAnimatedStyle(() => ({
+    opacity: operatorOpacity.value,
+    transform: [{ scale: operatorScale.value }],
   }));
 
   const multChipAnimStyle = useAnimatedStyle(() => ({
     opacity: multChipOpacity.value,
-    transform: [{ scale: multChipScale.value }],
+    transform: [
+      { scale: multChipScale.value },
+      { translateX: multChipTranslateX.value },
+    ],
   }));
 
   const equalsAnimStyle = useAnimatedStyle(() => ({
@@ -274,7 +346,7 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete, 
             </View>
           </Animated.View>
 
-          <Animated.View style={[styles.operatorChip, multChipAnimStyle]}>
+          <Animated.View style={[styles.operatorChip, operatorAnimStyle]}>
             <Text style={styles.operatorSymbol}>x</Text>
           </Animated.View>
 
