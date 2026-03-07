@@ -74,10 +74,27 @@
 - Each item has a unique 32x32 pixel art icon generated via RetroDiffusion API (`assets/game/ui/icons/item-*.png`)
 - Icon filenames match item IDs: e.g. `item-hollow-points.png`, `item-blood-money.png`, `item-reroll.png`
 - Permanent items: max 5 slots, kept for entire run (like Balatro jokers)
-- Consumables: max 3 slots, single-use
+- Consumables: max 3 slots, single-use, activated from BriefingScreen before each bounty
+  - Intel Package: highlights target NPC with red border glow for 5 seconds
+  - Time Freeze: adds +30s to bounty timer
+  - Ammo Crate: adds +3 bullets for the bounty
+  - Score Boost: 1x temporary multiplier (wired in scoreCalculator)
 - Items modify: multiplier bonuses, bullets per bounty, bounties per level, scope sway, breath hold, zoom, base cash
 - Shop offers 4 random items between levels, reroll available
 - Level config is centralized in `engine/levelManager.ts` (single source of truth, re-exported from GameStateContext)
+- Shared icon maps in `constants/iconMap.ts` (ITEM_ICON_MAP + WEAPON_ICON_MAP)
+
+## Weapon System
+- 10 weapons across 4 classes: sidearm (2), SMG (3), rifle (3), sniper (2)
+- Default weapon: Service Pistol (free, baseline 1.0x stats)
+- Weapon stats: swayMultiplier, maxZoom, bulletBonus, scoreMultiplier, breathDurationMod, scopeSpeedMult
+- Higher-tier weapons: less sway, more zoom, better score mult, but may have fewer bullets
+- Weapon icons in `assets/game/ui/weapons/weapon-{id}.png`
+- `engine/weaponSystem.ts` — weapon catalog, stat functions, tier-weighted shop generation, stat comparison
+- Equipped weapon shown in: BriefingScreen, LevelHud, LevelStartScreen loadout
+- Shop: "Arms Dealer" section shows 2 weapon offerings per visit with stat comparison vs current
+- Weapon stats feed into scope physics via `applyWeaponModifiers()` in `engine/scopePhysics.ts`
+- Buying a weapon replaces current (equip-on-buy, no weapon inventory)
 
 ## Game Phases
 menu → levelStart → briefing → playing → bountyResult → (next bounty or level end) → levelComplete → shop → next levelStart OR levelFailed → gameover

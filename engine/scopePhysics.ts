@@ -17,6 +17,7 @@ const BREATH_HOLD_SWAY_REDUCTION = 0.3;
 const MAX_BREATH_STAMINA = 3;
 const BREATH_RECHARGE_RATE = 1;
 const ZOOM_LEVELS = [1, 2] as const;
+let dynamicMaxZoom = 2;
 
 let elapsedTime = 0;
 
@@ -66,15 +67,69 @@ export function updateScopePhysics(
   };
 }
 
-export function toggleZoom(state: ScopeState): ScopeState {
-  const currentIdx = ZOOM_LEVELS.indexOf(state.zoom as 1 | 2);
-  const nextIdx = (currentIdx + 1) % ZOOM_LEVELS.length;
+export function toggleZoom(state: ScopeState, maxZoom?: number): ScopeState {
+  const effectiveMax = maxZoom ?? dynamicMaxZoom;
+  const zoomLevels: number[] = [1];
+  if (effectiveMax >= 2) zoomLevels.push(2);
+  if (effectiveMax >= 3) zoomLevels.push(3);
+  if (effectiveMax >= 4) zoomLevels.push(4);
+  if (effectiveMax >= 5) zoomLevels.push(5);
+
+  const currentIdx = zoomLevels.indexOf(state.zoom);
+  const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % zoomLevels.length : 0;
   return {
     ...state,
-    zoom: ZOOM_LEVELS[nextIdx],
+    zoom: zoomLevels[nextIdx],
   };
+}
+
+export function setDynamicMaxZoom(maxZoom: number): void {
+  dynamicMaxZoom = maxZoom;
 }
 
 export function resetScopeElapsedTime(): void {
   elapsedTime = 0;
+}
+
+export interface WeaponScopeModifiers {
+  swayMultiplier: number;
+  maxZoom: number;
+  breathDurationMod: number;
+  scopeSpeedMult: number;
+}
+
+export function applyWeaponModifiers(
+  state: ScopeState,
+  dt: number,
+  isHolding: boolean,
+  modifiers: WeaponScopeModifiers
+): ScopeState {
+  elapsedTime += dt;
+
+  const noiseX = perlin2d(elapsedTime * SWAY_FREQUENCY, 0);
+  const noiseY = perlin2d(0, elapsedTime * SWAY_FREQUENCY + 100);
+
+  const effectiveSway = SWAY_AMPLITUDE * modifiers.swayMultiplier;
+  const holdReduction = isHolding && state.breathStamina > 0 ? BREATH_HOLD_SWAY_REDUCTION : 1;
+
+  const swayX = noiseX * effectiveSway * holdReduction;
+  const swayY = noiseY * effectiveSway * holdReduction;
+
+  const effectiveMaxBreath = MAX_BREATH_STAMINA + modifiers.breathDurationMod;
+
+  let breathStamina = state.breathStamina;
+  if (isHolding && breathStamina > 0) {
+    breathStamina = Math.max(0, breathStamina - dt);
+  } else if (!isHolding && breathStamina < effectiveMaxBreath) {
+    breathStamina = Math.min(effectiveMaxBreath, breathStamina + dt * BREATH_RECHARGE_RATE);
+  }
+
+  return {
+    ...state,
+    swayX,
+    swayY,
+    isHoldingBreath: isHolding && breathStamina > 0,
+    breathStamina,
+    maxBreathStamina: effectiveMaxBreath,
+  };
 }

@@ -21,6 +21,7 @@ import Animated, {
   FadeInUp,
 } from 'react-native-reanimated';
 import { GameColors } from '@/constants/colors';
+import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 import { useGameState } from '@/contexts/GameStateContext';
 import {
   ItemDefinition,
@@ -35,35 +36,19 @@ import {
   canAddPermanentItem,
   canAddConsumable,
 } from '@/engine/itemSystem';
+import {
+  WeaponDefinition,
+  generateWeaponOfferings,
+  getWeaponDefinition,
+  getWeaponUpgradeComparison,
+  WEAPON_CLASS_COLORS,
+  WEAPON_CLASS_LABELS,
+} from '@/engine/weaponSystem';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const CARD_WIDTH = Math.min((SCREEN_W - 64) / 2, 170);
 
-const ICON_MAP: Record<string, any> = {
-  'item-hollow-points': require('@/assets/game/ui/icons/item-hollow-points.png'),
-  'item-blood-money': require('@/assets/game/ui/icons/item-blood-money.png'),
-  'item-the-vulture': require('@/assets/game/ui/icons/item-the-vulture.png'),
-  'item-double-tap': require('@/assets/game/ui/icons/item-double-tap.png'),
-  'item-adrenaline-rush': require('@/assets/game/ui/icons/item-adrenaline-rush.png'),
-  'item-perfectionist': require('@/assets/game/ui/icons/item-perfectionist.png'),
-  'item-extended-mag': require('@/assets/game/ui/icons/item-extended-mag.png'),
-  'item-extra-contracts': require('@/assets/game/ui/icons/item-extra-contracts.png'),
-  'item-bulk-order': require('@/assets/game/ui/icons/item-bulk-order.png'),
-  'item-second-wind': require('@/assets/game/ui/icons/item-second-wind.png'),
-  'item-steady-hands': require('@/assets/game/ui/icons/item-steady-hands.png'),
-  'item-iron-lungs': require('@/assets/game/ui/icons/item-iron-lungs.png'),
-  'item-eagle-eye': require('@/assets/game/ui/icons/item-eagle-eye.png'),
-  'item-quick-draw': require('@/assets/game/ui/icons/item-quick-draw.png'),
-  'item-offshore-account': require('@/assets/game/ui/icons/item-offshore-account.png'),
-  'item-speed-demon': require('@/assets/game/ui/icons/item-speed-demon.png'),
-  'item-headhunter': require('@/assets/game/ui/icons/item-headhunter.png'),
-  'item-streak-bonus': require('@/assets/game/ui/icons/item-streak-bonus.png'),
-  'item-ammo-crate': require('@/assets/game/ui/icons/item-ammo-crate.png'),
-  'item-intel-package': require('@/assets/game/ui/icons/item-intel-package.png'),
-  'item-time-freeze': require('@/assets/game/ui/icons/item-time-freeze.png'),
-  'item-score-boost': require('@/assets/game/ui/icons/item-score-boost.png'),
-  'item-reroll': require('@/assets/game/ui/icons/item-reroll.png'),
-};
+const ICON_MAP = ITEM_ICON_MAP;
 
 const CATEGORY_COLORS: Record<string, string> = {
   multiplier: '#FF4466',
@@ -195,13 +180,110 @@ function OwnedItemBadge({
   );
 }
 
+function WeaponCard({
+  weapon,
+  currentWeaponId,
+  canAfford,
+  onBuy,
+  index,
+}: {
+  weapon: WeaponDefinition;
+  currentWeaponId: string;
+  canAfford: boolean;
+  onBuy: () => void;
+  index: number;
+}) {
+  const scale = useSharedValue(1);
+  const classColor = WEAPON_CLASS_COLORS[weapon.weaponClass] ?? GameColors.textMuted;
+  const comparison = getWeaponUpgradeComparison(currentWeaponId, weapon.id);
+  const iconSource = WEAPON_ICON_MAP[weapon.icon];
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePress = useCallback(() => {
+    if (!canAfford) return;
+    scale.value = withSequence(
+      withSpring(0.92, { damping: 15 }),
+      withSpring(1, { damping: 10 })
+    );
+    onBuy();
+  }, [canAfford, onBuy, scale]);
+
+  return (
+    <Animated.View
+      entering={FadeInDown.delay(100 + index * 80).duration(400)}
+      style={[styles.weaponCardOuter]}
+    >
+      <Animated.View style={[styles.weaponCard, animStyle, !canAfford && styles.cardDisabled]}>
+        <View style={[styles.cardCategoryBar, { backgroundColor: classColor }]}>
+          <Text style={styles.cardCategoryText}>
+            {WEAPON_CLASS_LABELS[weapon.weaponClass]}
+          </Text>
+          <Text style={styles.cardDurationTag}>TIER {weapon.tier}</Text>
+        </View>
+
+        <View style={styles.weaponCardBody}>
+          {iconSource ? (
+            <Image source={iconSource} style={styles.weaponCardIcon} resizeMode="contain" />
+          ) : (
+            <View style={[styles.cardIconPlaceholder, { borderColor: classColor }]}>
+              <MaterialCommunityIcons name="pistol" size={24} color={classColor} />
+            </View>
+          )}
+
+          <Text style={styles.cardName} numberOfLines={1}>{weapon.name}</Text>
+          <Text style={styles.cardDesc} numberOfLines={2}>{weapon.description}</Text>
+
+          <View style={styles.weaponStatsColumn}>
+            {comparison.map((c) => (
+              <View key={c.stat} style={styles.weaponStatRow}>
+                <Text style={styles.weaponStatLabel}>{c.stat}</Text>
+                <Text style={[
+                  styles.weaponStatValue,
+                  { color: c.better ? GameColors.cashGreen : c.candidate === c.current ? GameColors.textMuted : GameColors.accentRed },
+                ]}>
+                  {c.candidate}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <TouchableOpacity
+          style={[
+            styles.buyButton,
+            !canAfford ? styles.buyButtonDisabled : { backgroundColor: classColor },
+          ]}
+          onPress={handlePress}
+          activeOpacity={0.7}
+          disabled={!canAfford}
+          testID={`shop-buy-weapon-${weapon.id}`}
+        >
+          <MaterialCommunityIcons
+            name="cash"
+            size={14}
+            color={!canAfford ? GameColors.textMuted : '#000'}
+          />
+          <Text style={[styles.buyButtonText, !canAfford && styles.buyButtonTextDisabled]}>
+            ${weapon.cost.toLocaleString()}
+          </Text>
+        </TouchableOpacity>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
 export default function ShopScreen() {
   const {
     currentLevel,
     runCash,
     ownedItems,
+    equippedWeaponId,
     buyItem,
     sellItem,
+    buyWeapon,
     exitShop,
   } = useGameState();
 
@@ -209,6 +291,12 @@ export default function ShopScreen() {
   const [offerings, setOfferings] = useState<ItemDefinition[]>(() =>
     generateShopOfferings(currentLevel, ownedItems, 4)
   );
+  const [weaponOfferings, setWeaponOfferings] = useState<WeaponDefinition[]>(() =>
+    generateWeaponOfferings(equippedWeaponId, currentLevel, 2)
+  );
+
+  const currentWeapon = getWeaponDefinition(equippedWeaponId);
+  const currentWeaponIcon = currentWeapon ? WEAPON_ICON_MAP[currentWeapon.icon] : null;
 
   const rerollCost = 100 + rerollCount * 50;
 
@@ -223,6 +311,13 @@ export default function ShopScreen() {
       setOfferings(prev => prev.filter(i => i.id !== itemDef.id || itemDef.duration === 'consumable'));
     }
   }, [buyItem]);
+
+  const handleBuyWeapon = useCallback((weaponDef: WeaponDefinition) => {
+    const success = buyWeapon(weaponDef);
+    if (success) {
+      setWeaponOfferings(prev => prev.filter(w => w.id !== weaponDef.id));
+    }
+  }, [buyWeapon]);
 
   const handleSell = useCallback((definitionId: string) => {
     sellItem(definitionId);
@@ -277,6 +372,41 @@ export default function ShopScreen() {
             );
           })}
         </View>
+
+        {weaponOfferings.length > 0 && (
+          <>
+            <View style={styles.divider} />
+            <View style={styles.weaponSectionHeader}>
+              <MaterialCommunityIcons name="pistol" size={18} color={GameColors.accentRed} />
+              <Text style={styles.weaponSectionTitle}>ARMS DEALER</Text>
+            </View>
+
+            {currentWeapon && (
+              <View style={styles.currentWeaponBar}>
+                {currentWeaponIcon && (
+                  <Image source={currentWeaponIcon} style={styles.currentWeaponIcon} resizeMode="contain" />
+                )}
+                <View>
+                  <Text style={styles.currentWeaponLabel}>EQUIPPED</Text>
+                  <Text style={styles.currentWeaponName}>{currentWeapon.name}</Text>
+                </View>
+              </View>
+            )}
+
+            <View style={styles.offeringsGrid}>
+              {weaponOfferings.map((weapon, idx) => (
+                <WeaponCard
+                  key={weapon.id}
+                  weapon={weapon}
+                  currentWeaponId={equippedWeaponId}
+                  canAfford={runCash >= weapon.cost}
+                  onBuy={() => handleBuyWeapon(weapon)}
+                  index={idx}
+                />
+              ))}
+            </View>
+          </>
+        )}
 
         <Animated.View entering={FadeInUp.delay(500).duration(300)} style={styles.rerollRow}>
           <TouchableOpacity
@@ -619,5 +749,83 @@ const styles = StyleSheet.create({
     fontWeight: '800' as const,
     color: GameColors.background,
     letterSpacing: 2,
+  },
+  weaponSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  weaponSectionTitle: {
+    fontSize: 14,
+    fontWeight: '800' as const,
+    color: GameColors.accentRed,
+    letterSpacing: 3,
+  },
+  currentWeaponBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: GameColors.uiPanelBorder,
+    padding: 10,
+    marginBottom: 12,
+  },
+  currentWeaponIcon: {
+    width: 48,
+    height: 28,
+  },
+  currentWeaponLabel: {
+    fontSize: 8,
+    fontWeight: '700' as const,
+    color: GameColors.textMuted,
+    letterSpacing: 2,
+  },
+  currentWeaponName: {
+    fontSize: 14,
+    fontWeight: '700' as const,
+    color: GameColors.textPrimary,
+  },
+  weaponCardOuter: {
+    width: CARD_WIDTH,
+  },
+  weaponCard: {
+    backgroundColor: GameColors.uiPanelBg,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: GameColors.uiPanelBorder,
+    overflow: 'hidden',
+  },
+  weaponCardBody: {
+    alignItems: 'center',
+    padding: 12,
+    paddingBottom: 8,
+  },
+  weaponCardIcon: {
+    width: 56,
+    height: 32,
+    marginBottom: 8,
+  },
+  weaponStatsColumn: {
+    width: '100%',
+    marginTop: 6,
+    gap: 2,
+  },
+  weaponStatRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
+  weaponStatLabel: {
+    fontSize: 9,
+    fontWeight: '600' as const,
+    color: GameColors.textMuted,
+    letterSpacing: 0.5,
+  },
+  weaponStatValue: {
+    fontSize: 9,
+    fontWeight: '700' as const,
   },
 });

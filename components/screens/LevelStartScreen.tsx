@@ -13,36 +13,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { GameColors } from '@/constants/colors';
+import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 import { useGameState } from '@/contexts/GameStateContext';
 import { getOwnedPermanentItems, getOwnedConsumables, ItemDefinition } from '@/engine/itemSystem';
+import { getWeaponDefinition } from '@/engine/weaponSystem';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-const ICON_MAP: Record<string, any> = {
-  'item-hollow-points': require('@/assets/game/ui/icons/item-hollow-points.png'),
-  'item-blood-money': require('@/assets/game/ui/icons/item-blood-money.png'),
-  'item-the-vulture': require('@/assets/game/ui/icons/item-the-vulture.png'),
-  'item-double-tap': require('@/assets/game/ui/icons/item-double-tap.png'),
-  'item-adrenaline-rush': require('@/assets/game/ui/icons/item-adrenaline-rush.png'),
-  'item-perfectionist': require('@/assets/game/ui/icons/item-perfectionist.png'),
-  'item-extended-mag': require('@/assets/game/ui/icons/item-extended-mag.png'),
-  'item-extra-contracts': require('@/assets/game/ui/icons/item-extra-contracts.png'),
-  'item-bulk-order': require('@/assets/game/ui/icons/item-bulk-order.png'),
-  'item-second-wind': require('@/assets/game/ui/icons/item-second-wind.png'),
-  'item-steady-hands': require('@/assets/game/ui/icons/item-steady-hands.png'),
-  'item-iron-lungs': require('@/assets/game/ui/icons/item-iron-lungs.png'),
-  'item-eagle-eye': require('@/assets/game/ui/icons/item-eagle-eye.png'),
-  'item-quick-draw': require('@/assets/game/ui/icons/item-quick-draw.png'),
-  'item-offshore-account': require('@/assets/game/ui/icons/item-offshore-account.png'),
-  'item-speed-demon': require('@/assets/game/ui/icons/item-speed-demon.png'),
-  'item-headhunter': require('@/assets/game/ui/icons/item-headhunter.png'),
-  'item-streak-bonus': require('@/assets/game/ui/icons/item-streak-bonus.png'),
-  'item-ammo-crate': require('@/assets/game/ui/icons/item-ammo-crate.png'),
-  'item-intel-package': require('@/assets/game/ui/icons/item-intel-package.png'),
-  'item-time-freeze': require('@/assets/game/ui/icons/item-time-freeze.png'),
-  'item-score-boost': require('@/assets/game/ui/icons/item-score-boost.png'),
-  'item-reroll': require('@/assets/game/ui/icons/item-reroll.png'),
-};
+const ICON_MAP = ITEM_ICON_MAP;
 
 function ItemIcon({ icon, size }: { icon: string; size: number; color?: string }) {
   const iconSource = ICON_MAP[icon];
@@ -102,10 +80,14 @@ export default function LevelStartScreen() {
     levelConfig,
     isEndless,
     ownedItems,
+    equippedWeaponId,
     effectiveBulletsPerBounty,
     effectiveBountyCount,
     startLevel,
   } = useGameState();
+
+  const weapon = getWeaponDefinition(equippedWeaponId);
+  const weaponIcon = weapon ? WEAPON_ICON_MAP[weapon.icon] : null;
 
   const curtainProgress = useSharedValue(0);
   const levelNumberScale = useSharedValue(3);
@@ -252,9 +234,20 @@ export default function LevelStartScreen() {
           </View>
         </View>
 
-        {permanentItems.length > 0 && (
+        {(permanentItems.length > 0 || weapon) && (
           <View style={styles.loadoutSection}>
             <Text style={styles.loadoutTitle}>LOADOUT</Text>
+            {weapon && (
+              <View style={styles.weaponLoadoutRow}>
+                {weaponIcon && (
+                  <Image source={weaponIcon} style={styles.weaponLoadoutIcon} resizeMode="contain" />
+                )}
+                <View>
+                  <Text style={styles.weaponLoadoutName}>{weapon.name}</Text>
+                  <Text style={styles.weaponLoadoutClass}>{weapon.weaponClass.toUpperCase()}</Text>
+                </View>
+              </View>
+            )}
             <View style={styles.itemsRow}>
               {permanentItems.map((item, i) => (
                 <AnimatedItemSlot key={item.id + i} item={item} index={i} />
@@ -456,6 +449,33 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600' as const,
     color: GameColors.breathFull,
+  },
+  weaponLoadoutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(255, 68, 68, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 68, 68, 0.15)',
+    borderRadius: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginBottom: 8,
+  },
+  weaponLoadoutIcon: {
+    width: 40,
+    height: 24,
+  },
+  weaponLoadoutName: {
+    fontSize: 13,
+    fontWeight: '700' as const,
+    color: GameColors.textPrimary,
+  },
+  weaponLoadoutClass: {
+    fontSize: 9,
+    fontWeight: '600' as const,
+    color: GameColors.textMuted,
+    letterSpacing: 2,
   },
   beginContainer: {
     marginTop: 16,

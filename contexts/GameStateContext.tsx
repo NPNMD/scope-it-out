@@ -12,6 +12,12 @@ import {
   getSellPrice,
 } from '@/engine/itemSystem';
 import {
+  WeaponDefinition,
+  DEFAULT_WEAPON_ID,
+  getWeaponDefinition,
+  getWeaponStats,
+} from '@/engine/weaponSystem';
+import {
   BountyPerformance,
   ScoreBreakdown,
   calculateBountyScore,
@@ -81,6 +87,7 @@ interface GameState {
   totalRunScore: number;
   runCash: number;
 
+  equippedWeaponId: string;
   ownedItems: OwnedItem[];
   activeConsumableIds: string[];
   consecutiveKills: number;
@@ -113,6 +120,7 @@ interface GameStateContextValue extends GameState {
   proceedFromLevelResult: () => void;
   buyItem: (itemDef: ItemDefinition) => boolean;
   sellItem: (definitionId: string) => void;
+  buyWeapon: (weaponDef: WeaponDefinition) => boolean;
   useConsumable: (definitionId: string) => void;
   exitShop: () => void;
   returnToMenu: () => void;
@@ -136,6 +144,7 @@ function createInitialState(): GameState {
     levelScore: 0,
     totalRunScore: 0,
     runCash: 0,
+    equippedWeaponId: DEFAULT_WEAPON_ID,
     ownedItems: [],
     activeConsumableIds: [],
     consecutiveKills: 0,
@@ -151,10 +160,12 @@ function createInitialState(): GameState {
 export function GameStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<GameState>(createInitialState);
 
+  const weaponStats = useMemo(() => getWeaponStats(state.equippedWeaponId), [state.equippedWeaponId]);
+
   const effectiveBulletsPerBounty = useMemo(() => {
     const base = state.levelConfig?.bulletsPerBounty ?? 3;
-    return base + getTotalExtraBullets(state.ownedItems);
-  }, [state.levelConfig, state.ownedItems]);
+    return base + getTotalExtraBullets(state.ownedItems) + weaponStats.bulletBonus;
+  }, [state.levelConfig, state.ownedItems, weaponStats.bulletBonus]);
 
   const effectiveBountyCount = useMemo(() => {
     const base = state.levelConfig?.bountyCount ?? 3;
@@ -191,7 +202,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         bounties,
         currentBountyIndex: 0,
         bountiesRemaining: totalBounties,
-        bulletsRemaining: prev.levelConfig.bulletsPerBounty + getTotalExtraBullets(prev.ownedItems),
+        bulletsRemaining: prev.levelConfig.bulletsPerBounty + getTotalExtraBullets(prev.ownedItems) + getWeaponStats(prev.equippedWeaponId).bulletBonus,
         levelScore: 0,
         levelScoreBreakdowns: [],
         currentBountyResult: null,
@@ -209,7 +220,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       shotsFired: 0,
       civiliansKilled: 0,
       timeRemaining: prev.levelConfig?.timeLimit ?? 90,
-      bulletsRemaining: (prev.levelConfig?.bulletsPerBounty ?? 3) + getTotalExtraBullets(prev.ownedItems),
+      bulletsRemaining: (prev.levelConfig?.bulletsPerBounty ?? 3) + getTotalExtraBullets(prev.ownedItems) + getWeaponStats(prev.equippedWeaponId).bulletBonus,
     }));
   }, []);
 
@@ -411,6 +422,20 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const buyWeapon = useCallback((weaponDef: WeaponDefinition): boolean => {
+    let success = false;
+    setState(prev => {
+      if (prev.runCash < weaponDef.cost) return prev;
+      success = true;
+      return {
+        ...prev,
+        runCash: prev.runCash - weaponDef.cost,
+        equippedWeaponId: weaponDef.id,
+      };
+    });
+    return success;
+  }, []);
+
   const useConsumable = useCallback((definitionId: string) => {
     setState(prev => {
       const owned = prev.ownedItems.find(item => item.definitionId === definitionId);
@@ -459,8 +484,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       ...state,
       targetIndex: currentBounty?.targetIndex ?? 0,
       totalBounties: state.bounties.length,
-      effectiveBulletsPerBounty: (state.levelConfig?.bulletsPerBounty ?? 3) + getTotalExtraBullets(state.ownedItems),
-      effectiveBountyCount: (state.levelConfig?.bountyCount ?? 3) + getTotalExtraBounties(state.ownedItems),
+      effectiveBulletsPerBounty,
+      effectiveBountyCount,
       updateScopeState,
       updateTimeRemaining,
       startRun,
@@ -473,6 +498,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       proceedFromLevelResult,
       buyItem,
       sellItem,
+      buyWeapon,
       useConsumable,
       exitShop,
       returnToMenu,
@@ -493,11 +519,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     proceedFromLevelResult,
     buyItem,
     sellItem,
+    buyWeapon,
     useConsumable,
     exitShop,
     returnToMenu,
     openSettings,
     closeSettings,
+    effectiveBulletsPerBounty,
+    effectiveBountyCount,
   ]);
 
   return (

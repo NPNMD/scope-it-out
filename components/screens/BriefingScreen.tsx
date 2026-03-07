@@ -4,7 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useGameState } from '@/contexts/GameStateContext';
 import { TARGET_NAMES, TARGET_DESCRIPTORS, getTargetAsset } from '@/engine/assetRegistry';
+import { getOwnedConsumables, getItemDefinition } from '@/engine/itemSystem';
+import { getWeaponDefinition } from '@/engine/weaponSystem';
 import { GameColors } from '@/constants/colors';
+import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 
 export default function BriefingScreen() {
   const insets = useSafeAreaInsets();
@@ -19,8 +22,16 @@ export default function BriefingScreen() {
     effectiveBulletsPerBounty,
     levelScore,
     levelConfig,
+    ownedItems,
+    activeConsumableIds,
+    equippedWeaponId,
+    useConsumable,
     startBounty,
   } = useGameState();
+
+  const consumables = getOwnedConsumables(ownedItems);
+  const weapon = getWeaponDefinition(equippedWeaponId);
+  const weaponIcon = weapon ? WEAPON_ICON_MAP[weapon.icon] : null;
 
   const targetName = TARGET_NAMES[targetIndex] ?? 'Unknown';
   const descriptors = TARGET_DESCRIPTORS[targetIndex] ?? [];
@@ -64,6 +75,18 @@ export default function BriefingScreen() {
         </View>
       </View>
 
+      {weapon && (
+        <View style={styles.weaponRow}>
+          {weaponIcon && (
+            <Image source={weaponIcon} style={styles.weaponIcon} resizeMode="contain" />
+          )}
+          <View>
+            <Text style={styles.weaponName}>{weapon.name}</Text>
+            <Text style={styles.weaponClass}>{weapon.weaponClass.toUpperCase()}</Text>
+          </View>
+        </View>
+      )}
+
       <View style={styles.detailsRow}>
         <View style={styles.detailBox}>
           <Ionicons name="disc-outline" size={16} color={GameColors.accentGold} />
@@ -81,6 +104,37 @@ export default function BriefingScreen() {
           <Text style={[styles.detailValue, { color: GameColors.cashGreen }]}>${levelConfig?.baseCashPerBounty ?? 0}</Text>
         </View>
       </View>
+
+      {consumables.length > 0 && (
+        <View style={styles.consumableSection}>
+          <Text style={styles.consumableSectionLabel}>CONSUMABLES — TAP TO ACTIVATE</Text>
+          <View style={styles.consumableRow}>
+            {consumables.map((item, idx) => {
+              const isActive = activeConsumableIds.includes(item.id);
+              const iconSrc = ITEM_ICON_MAP[item.icon];
+              return (
+                <TouchableOpacity
+                  key={`${item.id}-${idx}`}
+                  style={[styles.consumableCard, isActive && styles.consumableCardActive]}
+                  onPress={() => !isActive && useConsumable(item.id)}
+                  activeOpacity={0.7}
+                  disabled={isActive}
+                >
+                  {iconSrc && (
+                    <Image source={iconSrc} style={styles.consumableIcon} resizeMode="contain" />
+                  )}
+                  <Text style={[styles.consumableCardName, isActive && styles.consumableCardNameActive]} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  {isActive && (
+                    <Text style={styles.consumableActiveLabel}>ACTIVE</Text>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      )}
 
       <View style={styles.progressSection}>
         <View style={styles.progressHeader}>
@@ -290,5 +344,85 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700' as const,
     letterSpacing: 3,
+  },
+  weaponRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: GameColors.uiPanelBg,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: GameColors.hudBorder,
+    padding: 10,
+    width: '100%',
+    maxWidth: 400,
+    marginBottom: 16,
+  },
+  weaponIcon: {
+    width: 48,
+    height: 28,
+  },
+  weaponName: {
+    color: GameColors.textPrimary,
+    fontSize: 14,
+    fontWeight: '700' as const,
+  },
+  weaponClass: {
+    color: GameColors.textMuted,
+    fontSize: 9,
+    letterSpacing: 2,
+    fontWeight: '600' as const,
+  },
+  consumableSection: {
+    width: '100%',
+    maxWidth: 400,
+    marginBottom: 16,
+  },
+  consumableSectionLabel: {
+    color: GameColors.textMuted,
+    fontSize: 9,
+    letterSpacing: 2,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  consumableRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  consumableCard: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(68, 255, 136, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(68, 255, 136, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 4,
+    minWidth: 80,
+  },
+  consumableCardActive: {
+    backgroundColor: 'rgba(68, 255, 136, 0.15)',
+    borderColor: 'rgba(68, 255, 136, 0.5)',
+  },
+  consumableIcon: {
+    width: 24,
+    height: 24,
+  },
+  consumableCardName: {
+    color: GameColors.textSecondary,
+    fontSize: 10,
+    fontWeight: '600' as const,
+    maxWidth: 70,
+    textAlign: 'center',
+  },
+  consumableCardNameActive: {
+    color: '#44FF88',
+  },
+  consumableActiveLabel: {
+    color: '#44FF88',
+    fontSize: 8,
+    fontWeight: '800' as const,
+    letterSpacing: 1,
   },
 });

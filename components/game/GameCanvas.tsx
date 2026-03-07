@@ -19,7 +19,9 @@ import {
 import { NPC, updateNPC, spawnCrowdAndTarget, triggerFlee, triggerScatter } from '@/engine/npcManager';
 import { getCrowdAssets, getTargetAssets, getEnvAsset, CROWD_COUNT } from '@/engine/assetRegistry';
 import { generateCityGrid } from '@/engine/levelLayout';
-import { ScopeState, createScopeState, updateScopePhysics, toggleZoom as toggleScopeZoom } from '@/engine/scopePhysics';
+import { ScopeState, createScopeState, updateScopePhysics, toggleZoom as toggleScopeZoom, applyWeaponModifiers, setDynamicMaxZoom } from '@/engine/scopePhysics';
+import { getWeaponStats, getWeaponDefinition } from '@/engine/weaponSystem';
+import { getItemDefinition } from '@/engine/itemSystem';
 import { detectHit } from '@/engine/hitDetection';
 import { SplatDecal, ScreenShake, processHitEffect, updateScreenShake, updateSplats } from '@/components/game/SplatEffect';
 import { useInput } from '@/contexts/InputContext';
@@ -47,6 +49,8 @@ export function GameCanvas() {
     gamePhase,
     levelConfig,
     currentBountyIndex,
+    equippedWeaponId,
+    activeConsumableIds,
   } = useGameState();
 
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
@@ -97,7 +101,18 @@ export function GameCanvas() {
   const bountyKey = `${currentBountyIndex}-${gamePhase}`;
   const targetIndex = stateTargetIndex;
   const crowdDensity = levelConfig?.crowdDensity ?? 150;
-  const timeLimit = levelConfig?.timeLimit ?? 90;
+  const weaponMods = useMemo(() => getWeaponStats(equippedWeaponId), [equippedWeaponId]);
+
+  const consumableExtraTime = useMemo(() => {
+    let extra = 0;
+    for (const cid of activeConsumableIds) {
+      const cDef = getItemDefinition(cid);
+      if (cDef?.effect.tempTime) extra += cDef.effect.tempTime;
+    }
+    return extra;
+  }, [activeConsumableIds]);
+
+  const timeLimit = (levelConfig?.timeLimit ?? 90) + consumableExtraTime;
 
   const layoutRef = useRef(generateCityGrid(targetIndex));
   const npcsRef = useRef<NPC[]>([]);
@@ -112,6 +127,8 @@ export function GameCanvas() {
   const civiliansKilledRef = useRef(0);
   const timeElapsedRef = useRef(0);
   const gameEndedRef = useRef(false);
+  const consumablesAppliedRef = useRef(false);
+  const intelHighlightTimeRef = useRef(0);
 
   const [, setRenderTick] = useState(0);
   const lastRenderTime = useRef(0);
@@ -121,6 +138,7 @@ export function GameCanvas() {
   const [splatDecals, setSplatDecals] = useState<SplatDecal[]>([]);
   const [screenShake, setScreenShake] = useState<ScreenShake>(shakeRef.current);
   const [timeRemaining, setTimeRemaining] = useState(timeLimit);
+  const [highlightTarget, setHighlightTarget] = useState(false);
 
   useEffect(() => {
     if (gamePhase !== 'playing' || !levelConfig) return;
@@ -145,12 +163,32 @@ export function GameCanvas() {
     civiliansKilledRef.current = 0;
     timeElapsedRef.current = 0;
     gameEndedRef.current = false;
+    consumablesAppliedRef.current = false;
+    intelHighlightTimeRef.current = 0;
+
+    let extraTime = 0;
+    let extraBullets = 0;
+    let highlightDuration = 0;
+    for (const cid of activeConsumableIds) {
+      const cDef = getItemDefinition(cid);
+      if (!cDef) continue;
+      if (cDef.effect.tempTime) extraTime += cDef.effect.tempTime;
+      if (cDef.effect.tempBullets) extraBullets += cDef.effect.tempBullets;
+      if (cDef.effect.targetHighlight) highlightDuration += cDef.effect.targetHighlight;
+    }
+
+    if (extraBullets > 0) {
+      bulletsRemainingRef.current += extraBullets;
+    }
+    intelHighlightTimeRef.current = highlightDuration;
+    consumablesAppliedRef.current = true;
+    setDynamicMaxZoom(weaponMods.maxZoom);
 
     setCamera({ x: cx, y: cy, zoom: 1 });
     setScopeState(scopeRef.current);
     setSplatDecals([]);
     setScreenShake(shakeRef.current);
-    setTimeRemaining(levelConfig.timeLimit);
+    setTimeRemaining(levelConfig.timeLimit + extraTime);
   }, [bountyKey]);
 
   const layout = layoutRef.current;
@@ -176,6 +214,10 @@ export function GameCanvas() {
       return;
     }
 
+    if (intelHighlightTimeRef.current > 0) {
+      intelHighlightTimeRef.current = Math.max(0, intelHighlightTimeRef.current - dt);
+    }
+
     for (const npc of npcsRef.current) {
       updateNPC(npc, dt);
     }
@@ -192,10 +234,16 @@ export function GameCanvas() {
     const scopeOn = inputState.isScopeActive;
 
     const { dx, dy } = consumePanDelta();
+    const panSpeed = weaponMods.scopeSpeedMult;
     if (scopeOn) {
-      scopeRef.current.x += dx / scale;
-      scopeRef.current.y += dy / scale;
-      scopeRef.current = updateScopePhysics(scopeRef.current, dt, inputState.isHoldingBreath);
+      scopeRef.current.x += (dx / scale) * panSpeed;
+      scopeRef.current.y += (dy / scale) * panSpeed;
+      scopeRef.current = applyWeaponModifiers(scopeRef.current, dt, inputState.isHoldingBreath, {
+        swayMultiplier: weaponMods.swayMultiplier,
+        maxZoom: weaponMods.maxZoom,
+        breathDurationMod: weaponMods.breathDurationMod,
+        scopeSpeedMult: weaponMods.scopeSpeedMult,
+      });
     } else {
       cameraRef.current.x += dx / scale;
       cameraRef.current.y += dy / scale;
@@ -208,7 +256,7 @@ export function GameCanvas() {
     if (inputState.isZoomToggled !== prevZoomRef.current) {
       prevZoomRef.current = inputState.isZoomToggled;
       if (scopeOn) {
-        scopeRef.current = toggleScopeZoom(scopeRef.current);
+        scopeRef.current = toggleScopeZoom(scopeRef.current, weaponMods.maxZoom);
       }
     }
 
@@ -294,9 +342,10 @@ export function GameCanvas() {
       setTimeRemaining(tr);
       updateScopeState({ ...scopeRef.current });
       updateTimeRemaining(tr);
+      setHighlightTarget(intelHighlightTimeRef.current > 0);
       setRenderTick(t => t + 1);
     }
-  }, [scale, viewportW, viewportH, inputState.isHoldingBreath, inputState.isZoomToggled, inputState.isScopeActive, timeLimit, completeBounty, failBounty, fireBullet, updateTimeRemaining, MAP_ZOOM]);
+  }, [scale, viewportW, viewportH, inputState.isHoldingBreath, inputState.isZoomToggled, inputState.isScopeActive, timeLimit, completeBounty, failBounty, fireBullet, updateTimeRemaining, MAP_ZOOM, weaponMods]);
 
   const isPlaying = gamePhase === 'playing' && !gameEndedRef.current;
   useGameLoop(update, isPlaying);
@@ -362,6 +411,7 @@ export function GameCanvas() {
                 camera={effectiveCamera}
                 viewportW={viewportW}
                 viewportH={viewportH}
+                highlightTarget={highlightTarget}
               />
 
               <SplatLayer decals={splatDecals} />
@@ -405,6 +455,7 @@ export function GameCanvas() {
                       camera={camera}
                       viewportW={viewportW}
                       viewportH={viewportH}
+                      highlightTarget={highlightTarget}
                     />
 
                     <SplatLayer decals={splatDecals} />

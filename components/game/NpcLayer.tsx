@@ -2,12 +2,14 @@ import React, { useMemo } from 'react';
 import {
   Group,
   Image,
+  Rect,
   rect,
   SkImage,
   FilterMode,
   MipmapMode,
   ColorMatrix,
   Paint,
+  Shadow,
 } from '@shopify/react-native-skia';
 import { NPC } from '@/engine/npcManager';
 import { Camera, INTERNAL_WIDTH, INTERNAL_HEIGHT } from '@/engine/camera';
@@ -42,14 +44,17 @@ interface NpcLayerProps {
   camera: Camera;
   viewportW?: number;
   viewportH?: number;
+  highlightTarget?: boolean;
 }
 
 function NpcSprite({
   npc,
   sheet,
+  highlight,
 }: {
   npc: NPC;
   sheet: SpriteSheet;
+  highlight?: boolean;
 }) {
   if (npc.opacity <= 0) return null;
 
@@ -76,6 +81,17 @@ function NpcSprite({
 
   return (
     <Group clip={clipRect} opacity={npc.opacity}>
+      {highlight && npc.isTarget && (
+        <Rect
+          x={drawX - 2}
+          y={drawY - 2}
+          width={renderSize + 4}
+          height={renderSize + 4}
+          color="rgba(255, 68, 68, 0.35)"
+          style="stroke"
+          strokeWidth={3}
+        />
+      )}
       <Image
         image={sheet.image}
         x={imgX}
@@ -88,7 +104,7 @@ function NpcSprite({
   );
 }
 
-export function NpcLayer({ npcs, crowdImages, targetImages, camera, viewportW, viewportH }: NpcLayerProps) {
+export function NpcLayer({ npcs, crowdImages, targetImages, camera, viewportW, viewportH, highlightTarget }: NpcLayerProps) {
   const vw = viewportW ?? INTERNAL_WIDTH;
   const vh = viewportH ?? INTERNAL_HEIGHT;
 
@@ -126,7 +142,7 @@ export function NpcLayer({ npcs, crowdImages, targetImages, camera, viewportW, v
     if (!sheet) continue;
 
     npcElements.push(
-      <NpcSprite key={npc.id} npc={npc} sheet={sheet} />
+      <NpcSprite key={npc.id} npc={npc} sheet={sheet} highlight={highlightTarget} />
     );
   }
 
