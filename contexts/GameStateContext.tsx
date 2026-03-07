@@ -109,6 +109,7 @@ interface GameState {
   shotsFired: number;
   civiliansKilled: number;
   targetsKilledInBounty: number;
+  killedTargetIndices: number[];
 }
 
 interface GameStateContextValue extends GameState {
@@ -126,7 +127,7 @@ interface GameStateContextValue extends GameState {
   startLevel: () => void;
   startBounty: () => void;
   fireBullet: () => number;
-  recordTargetKill: () => void;
+  recordTargetKill: (targetSpriteIndex?: number) => void;
   completeBounty: (timeElapsed: number, shotsFired: number, civiliansKilled: number) => void;
   failBounty: (reason: 'noAmmo' | 'timeout', timeElapsed: number, shotsFired: number, civiliansKilled: number) => void;
   nextBounty: () => void;
@@ -168,6 +169,7 @@ function createInitialState(): GameState {
     shotsFired: 0,
     civiliansKilled: 0,
     targetsKilledInBounty: 0,
+    killedTargetIndices: [],
   };
 }
 
@@ -225,6 +227,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         civiliansKilled: 0,
         timeRemaining: prev.levelConfig.timeLimit,
         targetsKilledInBounty: 0,
+        killedTargetIndices: [],
       };
     });
   }, []);
@@ -236,6 +239,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       shotsFired: 0,
       civiliansKilled: 0,
       targetsKilledInBounty: 0,
+      killedTargetIndices: [],
       timeRemaining: prev.levelConfig?.timeLimit ?? 90,
       bulletsRemaining: (prev.levelConfig?.bulletsPerBounty ?? 3) + getTotalExtraBullets(prev.ownedItems) + getWeaponStats(prev.equippedWeaponId).bulletBonus,
     }));
@@ -254,10 +258,13 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     return remaining;
   }, []);
 
-  const recordTargetKill = useCallback(() => {
+  const recordTargetKill = useCallback((targetSpriteIndex?: number) => {
     setState(prev => ({
       ...prev,
       targetsKilledInBounty: prev.targetsKilledInBounty + 1,
+      killedTargetIndices: targetSpriteIndex !== undefined
+        ? [...prev.killedTargetIndices, targetSpriteIndex]
+        : prev.killedTargetIndices,
     }));
   }, []);
 
@@ -388,6 +395,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         shotsFired: 0,
         civiliansKilled: 0,
         targetsKilledInBounty: 0,
+        killedTargetIndices: [],
       };
     });
   }, []);

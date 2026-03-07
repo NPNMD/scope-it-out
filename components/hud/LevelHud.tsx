@@ -4,6 +4,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useGameState } from '@/contexts/GameStateContext';
 import { getOwnedPermanentItems } from '@/engine/itemSystem';
 import { getWeaponDefinition } from '@/engine/weaponSystem';
+import { getTargetAsset, TARGET_NAMES } from '@/engine/assetRegistry';
 import { GameColors } from '@/constants/colors';
 import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 
@@ -86,14 +87,31 @@ function RunningScore({ score }: { score: number }) {
   );
 }
 
-function TargetsRemaining({ killed, total }: { killed: number; total: number }) {
-  const remaining = total - killed;
+function TargetPortraitRow({ targetIndices, killedTargetIndices }: { targetIndices: number[]; killedTargetIndices: number[] }) {
   return (
-    <View style={styles.targetsRow}>
-      <Ionicons name="people-outline" size={14} color={GameColors.accentRed} />
-      <Text style={styles.targetsText}>
-        {remaining}/{total}
-      </Text>
+    <View style={styles.targetPortraitRow}>
+      {targetIndices.map((tIdx, i) => {
+        const isKilled = killedTargetIndices.includes(tIdx);
+        const portrait = getTargetAsset(tIdx);
+        const name = TARGET_NAMES[tIdx] ?? '???';
+        return (
+          <View key={`${tIdx}-${i}`} style={[styles.targetPortrait, isKilled && styles.targetPortraitKilled]}>
+            {portrait ? (
+              <Image source={portrait as any} style={styles.targetPortraitImage} resizeMode="cover" />
+            ) : (
+              <Ionicons name="person" size={16} color={GameColors.textMuted} />
+            )}
+            {isKilled && (
+              <View style={styles.targetKilledOverlay}>
+                <Text style={styles.targetKilledX}>✕</Text>
+              </View>
+            )}
+            <Text style={[styles.targetPortraitName, isKilled && styles.targetPortraitNameKilled]} numberOfLines={1}>
+              {name.replace('The ', '')}
+            </Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -112,6 +130,8 @@ export default function LevelHud() {
     equippedWeaponId,
     targetsKilledInBounty,
     targetsPerBounty,
+    targetIndices,
+    killedTargetIndices,
   } = useGameState();
 
   const threshold = levelConfig?.threshold ?? 0;
@@ -140,10 +160,9 @@ export default function LevelHud() {
 
         <BulletIndicator total={effectiveBulletsPerBounty} remaining={bulletsRemaining} />
 
-        {targetsPerBounty > 1 && (
-          <TargetsRemaining killed={targetsKilledInBounty} total={targetsPerBounty} />
-        )}
       </View>
+
+      <TargetPortraitRow targetIndices={targetIndices} killedTargetIndices={killedTargetIndices} />
 
       <View style={styles.middleRow}>
         <WeaponBadge weaponId={equippedWeaponId} />
@@ -307,15 +326,51 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'] as any,
     letterSpacing: 0.5,
   },
-  targetsRow: {
+  targetPortraitRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 6,
   },
-  targetsText: {
-    color: GameColors.textPrimary,
-    fontSize: 13,
-    fontWeight: '700' as const,
-    fontVariant: ['tabular-nums'] as any,
+  targetPortrait: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  targetPortraitKilled: {
+    opacity: 0.5,
+  },
+  targetPortraitImage: {
+    width: 28,
+    height: 28,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: GameColors.accentRed,
+  },
+  targetKilledOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 28,
+    height: 28,
+    borderRadius: 4,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  targetKilledX: {
+    color: GameColors.accentRed,
+    fontSize: 18,
+    fontWeight: '900' as const,
+    lineHeight: 20,
+  },
+  targetPortraitName: {
+    color: GameColors.textSecondary,
+    fontSize: 7,
+    fontWeight: '600' as const,
+    maxWidth: 36,
+    textAlign: 'center' as const,
+  },
+  targetPortraitNameKilled: {
+    textDecorationLine: 'line-through' as const,
+    color: GameColors.textMuted,
   },
 });

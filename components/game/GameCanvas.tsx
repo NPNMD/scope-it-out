@@ -326,7 +326,7 @@ export function GameCanvas() {
 
       if (hitResult.type === 'target') {
         targetsKilledRef.current++;
-        recordTargetKill();
+        recordTargetKill(hitResult.npc?.spriteSheetIndex);
         triggerScatter(npcsRef.current, crosshairWorld);
 
         const perf: BountyPerformance = {
