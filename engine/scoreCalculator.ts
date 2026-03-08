@@ -201,3 +201,92 @@ export function isThresholdMet(levelScore: number, threshold: number): boolean {
 export function calculateCashEarned(bountyScore: number): number {
   return bountyScore;
 }
+
+export interface ScoringPower {
+  adjustedBaseCash: number;
+  flatCashBonus: number;
+  passiveMult: number;
+  maxPerformanceMult: number;
+  estimatedBountyScore: number;
+  estimatedLevelScore: number;
+  multSources: { name: string; value: string; type: 'flat' | 'conditional' | 'performance' | 'base' }[];
+}
+
+export function calculateScoringPower(
+  baseCash: number,
+  bountyCount: number,
+  ownedItems: OwnedItem[],
+  crowdDensity: number = 150
+): ScoringPower {
+  const permanentItems = getOwnedPermanentItems(ownedItems);
+  const multSources: ScoringPower['multSources'] = [];
+
+  let adjustedBaseCash = baseCash;
+  let flatCashBonus = 0;
+
+  for (const item of permanentItems) {
+    if (item.effect.baseCashMult) {
+      adjustedBaseCash = Math.floor(adjustedBaseCash * (1 + item.effect.baseCashMult));
+      multSources.push({ name: item.name, value: `+${Math.round(item.effect.baseCashMult * 100)}% base`, type: 'base' });
+    }
+    if (item.effect.flatCashBonus) {
+      flatCashBonus += item.effect.flatCashBonus;
+      multSources.push({ name: item.name, value: `+$${item.effect.flatCashBonus}`, type: 'base' });
+    }
+  }
+
+  let passiveMult = 0;
+
+  for (const item of permanentItems) {
+    if (item.effect.flatMult) {
+      passiveMult += item.effect.flatMult;
+      multSources.push({ name: item.name, value: `+${item.effect.flatMult}x`, type: 'flat' });
+    }
+    if (item.effect.conditionalMult) {
+      const { condition, value } = item.effect.conditionalMult;
+      switch (condition) {
+        case 'crowdScale': {
+          const crowdMult = (crowdDensity / 100) * value;
+          passiveMult += crowdMult;
+          multSources.push({ name: item.name, value: `+${crowdMult.toFixed(1)}x`, type: 'conditional' });
+          break;
+        }
+        case 'cleanKill':
+          multSources.push({ name: item.name, value: `+${value}x`, type: 'conditional' });
+          break;
+        case 'doubleShot':
+          multSources.push({ name: item.name, value: `+${value}x`, type: 'conditional' });
+          break;
+        case 'speedKill':
+          multSources.push({ name: item.name, value: `+${value}x`, type: 'conditional' });
+          break;
+        case 'streak':
+          multSources.push({ name: item.name, value: `+${value}x/kill`, type: 'conditional' });
+          break;
+        case 'perfectLevel':
+          multSources.push({ name: item.name, value: `+${value}x`, type: 'conditional' });
+          break;
+      }
+    }
+  }
+
+  const maxPerformanceMult = 0.5 + 0.3 + 0.2 + 0.2;
+  multSources.push({ name: 'Clean Kill', value: '+0.5x', type: 'performance' });
+  multSources.push({ name: 'Speed Bonus', value: '+0.3x', type: 'performance' });
+  multSources.push({ name: 'No Collateral', value: '+0.2x', type: 'performance' });
+  multSources.push({ name: 'Efficiency', value: '+0.2x', type: 'performance' });
+
+  const totalMult = 1 + passiveMult;
+  const estimatedBountyScore = Math.floor((adjustedBaseCash + flatCashBonus) * totalMult);
+  const estimatedLevelScore = estimatedBountyScore * bountyCount;
+
+  return {
+    adjustedBaseCash,
+    flatCashBonus,
+    passiveMult,
+    maxPerformanceMult,
+    estimatedBountyScore,
+    estimatedLevelScore,
+    multSources,
+  };
+}

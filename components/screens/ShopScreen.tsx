@@ -47,6 +47,8 @@ import {
   WEAPON_CLASS_COLORS,
   WEAPON_CLASS_LABELS,
 } from '@/engine/weaponSystem';
+import { calculateScoringPower } from '@/engine/scoreCalculator';
+import { getLevelConfig, getNextLevel, getEffectiveBountyCount } from '@/engine/levelManager';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const CARD_WIDTH = Math.min((SCREEN_W - 64) / 2, 170);
@@ -309,6 +311,279 @@ function WeaponCard({
   );
 }
 
+function ScoringPowerPanel({ ownedItems, currentLevel }: { ownedItems: OwnedItem[]; currentLevel: number }) {
+  const nextLevel = getNextLevel(currentLevel);
+  const nextConfig = getLevelConfig(nextLevel);
+  const effectiveBounties = getEffectiveBountyCount(nextConfig, ownedItems);
+  const power = calculateScoringPower(
+    nextConfig.baseCashPerBounty,
+    effectiveBounties,
+    ownedItems,
+    nextConfig.crowdDensity
+  );
+
+  const totalEffectiveBase = power.adjustedBaseCash + power.flatCashBonus;
+  const totalMult = 1 + power.passiveMult;
+  const canReachThreshold = power.estimatedLevelScore >= nextConfig.threshold;
+
+  const itemMultSources = power.multSources.filter(s => s.type === 'flat' || s.type === 'conditional');
+  const baseModSources = power.multSources.filter(s => s.type === 'base');
+
+  return (
+    <Animated.View entering={FadeInDown.delay(100).duration(400)} style={spStyles.container}>
+      <View style={spStyles.header}>
+        <MaterialCommunityIcons name="chart-line-variant" size={16} color={GameColors.accentGold} />
+        <Text style={spStyles.headerText}>SCORING POWER</Text>
+        <Text style={spStyles.levelLabel}>LV {nextLevel}</Text>
+      </View>
+
+      <View style={spStyles.equationRow}>
+        <View style={spStyles.baseChip}>
+          <Text style={spStyles.chipLabel}>BASE</Text>
+          <Text style={spStyles.baseValue}>${totalEffectiveBase.toLocaleString()}</Text>
+        </View>
+
+        <View style={spStyles.operatorChip}>
+          <Text style={spStyles.operatorText}>×</Text>
+        </View>
+
+        <View style={spStyles.multChip}>
+          <Text style={[spStyles.chipLabel, { color: '#FF4466' }]}>MULT</Text>
+          <Text style={spStyles.multValue}>{totalMult.toFixed(1)}</Text>
+        </View>
+
+        <View style={spStyles.operatorChip}>
+          <Text style={spStyles.operatorText}>=</Text>
+        </View>
+
+        <View style={spStyles.totalChip}>
+          <Text style={[spStyles.chipLabel, { color: GameColors.cashGreen }]}>/ BOUNTY</Text>
+          <Text style={spStyles.totalValue}>${power.estimatedBountyScore.toLocaleString()}</Text>
+        </View>
+      </View>
+
+      {(itemMultSources.length > 0 || baseModSources.length > 0) && (
+        <View style={spStyles.sourcesRow}>
+          {baseModSources.map((s, i) => (
+            <View key={`b-${i}`} style={[spStyles.sourceTag, { borderColor: '#AA66FF' }]}>
+              <Text style={[spStyles.sourceValue, { color: '#AA66FF' }]}>{s.value}</Text>
+              <Text style={[spStyles.sourceName, { color: '#AA66FF' }]}>{s.name}</Text>
+            </View>
+          ))}
+          {itemMultSources.map((s, i) => (
+            <View key={`m-${i}`} style={[spStyles.sourceTag, { borderColor: '#FF4466' }]}>
+              <Text style={[spStyles.sourceValue, { color: '#FF4466' }]}>{s.value}</Text>
+              <Text style={[spStyles.sourceName, { color: '#FF4466' }]}>{s.name}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      <View style={spStyles.thresholdRow}>
+        <View style={spStyles.thresholdInfo}>
+          <Text style={spStyles.thresholdLabel}>NEXT THRESHOLD</Text>
+          <Text style={spStyles.thresholdValue}>${nextConfig.threshold.toLocaleString()}</Text>
+        </View>
+        <View style={spStyles.estimateInfo}>
+          <Text style={spStyles.thresholdLabel}>EST. POTENTIAL</Text>
+          <Text style={[spStyles.estimateValue, { color: canReachThreshold ? GameColors.cashGreen : GameColors.accentRed }]}>
+            ${power.estimatedLevelScore.toLocaleString()}
+          </Text>
+        </View>
+        <View style={[spStyles.statusBadge, { backgroundColor: canReachThreshold ? 'rgba(0,255,136,0.15)' : 'rgba(255,34,68,0.15)' }]}>
+          <Ionicons
+            name={canReachThreshold ? 'checkmark-circle' : 'warning'}
+            size={14}
+            color={canReachThreshold ? GameColors.cashGreen : GameColors.accentRed}
+          />
+        </View>
+      </View>
+
+      <View style={spStyles.bountyCountRow}>
+        <Text style={spStyles.bountyCountText}>{effectiveBounties} bounties × ${power.estimatedBountyScore.toLocaleString()}</Text>
+      </View>
+    </Animated.View>
+  );
+}
+
+const spStyles = StyleSheet.create({
+  container: {
+    backgroundColor: 'rgba(26, 26, 46, 0.9)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 215, 0, 0.2)',
+    padding: 14,
+    marginBottom: 16,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  headerText: {
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.accentGold,
+    letterSpacing: 2,
+    flex: 1,
+  },
+  levelLabel: {
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 1,
+  },
+  equationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginBottom: 10,
+  },
+  baseChip: {
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(30, 30, 60, 0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(100, 100, 180, 0.4)',
+  },
+  multChip: {
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(60, 15, 15, 0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 68, 68, 0.5)',
+  },
+  totalChip: {
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(0, 40, 20, 0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(0, 255, 136, 0.4)',
+  },
+  operatorChip: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 68, 68, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  operatorText: {
+    color: '#FF4466',
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
+  },
+  chipLabel: {
+    fontSize: 5,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 1.5,
+    marginBottom: 1,
+  },
+  baseValue: {
+    fontSize: 11,
+    fontFamily: PIXEL_FONT,
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums' as const],
+  },
+  multValue: {
+    fontSize: 11,
+    fontFamily: PIXEL_FONT,
+    color: '#FF4466',
+    fontVariant: ['tabular-nums' as const],
+  },
+  totalValue: {
+    fontSize: 11,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.cashGreen,
+    fontVariant: ['tabular-nums' as const],
+  },
+  sourcesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 4,
+    marginBottom: 10,
+  },
+  sourceTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.03)',
+  },
+  sourceValue: {
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
+  },
+  sourceName: {
+    fontSize: 5,
+    fontFamily: PIXEL_FONT,
+    opacity: 0.7,
+  },
+  thresholdRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  thresholdInfo: {
+    flex: 1,
+  },
+  estimateInfo: {
+    flex: 1,
+    alignItems: 'flex-end',
+  },
+  thresholdLabel: {
+    fontSize: 5,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 1,
+    marginBottom: 2,
+  },
+  thresholdValue: {
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.accentRed,
+    fontVariant: ['tabular-nums' as const],
+  },
+  estimateValue: {
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
+    fontVariant: ['tabular-nums' as const],
+  },
+  statusBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  bountyCountRow: {
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  bountyCountText: {
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 1,
+  },
+});
+
 export default function ShopScreen() {
   const {
     currentLevel,
@@ -388,6 +663,8 @@ export default function ShopScreen() {
             <Text style={styles.cashText}>${runCash.toLocaleString()}</Text>
           </View>
         </Animated.View>
+
+        <ScoringPowerPanel ownedItems={ownedItems} currentLevel={currentLevel} />
 
         <View style={styles.divider} />
 

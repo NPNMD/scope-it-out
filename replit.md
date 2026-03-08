@@ -45,7 +45,7 @@
 - `contexts/GameStateContext.tsx` — Full game state machine: level/bounty phases, item management, scoring, Balatro-style multipliers
 - `engine/levelManager.ts` — Level configs with thresholds, bounty generation, difficulty scaling (8 levels + endless), targetsPerBounty, locationId
 - `engine/locationManager.ts` — 8 themed location layouts (Downtown, Old Quarter, Embassy Row, Market District, Financial Center, Waterfront, Transit Hub, Industrial Zone)
-- `engine/scoreCalculator.ts` — Balatro-style scoring: base cash × multiplier with item effects and performance bonuses
+- `engine/scoreCalculator.ts` — Balatro-style scoring: base cash × multiplier with item effects, performance bonuses, and `calculateScoringPower()` for passive mult/estimated score previews
 - `engine/itemSystem.ts` — Item catalog (23 items), categories, effects, inventory management, shop generation
 - `engine/gameLoop.ts` — 60fps requestAnimationFrame loop
 - `engine/camera.ts` — 480x270 internal resolution, scaling/letterboxing, world<->screen transforms

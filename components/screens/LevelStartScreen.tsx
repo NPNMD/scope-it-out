@@ -16,9 +16,10 @@ import { GameColors } from '@/constants/colors';
 import { PIXEL_FONT } from '@/constants/fonts';
 import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 import { useGameState } from '@/contexts/GameStateContext';
-import { getOwnedPermanentItems, getOwnedConsumables, ItemDefinition } from '@/engine/itemSystem';
+import { OwnedItem, getOwnedPermanentItems, getOwnedConsumables, ItemDefinition } from '@/engine/itemSystem';
 import { getWeaponDefinition } from '@/engine/weaponSystem';
 import { getLocation } from '@/engine/locationManager';
+import { calculateScoringPower } from '@/engine/scoreCalculator';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -53,6 +54,217 @@ function AnimatedItemSlot({ item, index }: { item: ItemDefinition; index: number
     </Animated.View>
   );
 }
+
+function ScoringPreview({
+  baseCash,
+  bountyCount,
+  ownedItems,
+  crowdDensity,
+  threshold,
+}: {
+  baseCash: number;
+  bountyCount: number;
+  ownedItems: OwnedItem[];
+  crowdDensity: number;
+  threshold: number;
+}) {
+  const power = calculateScoringPower(baseCash, bountyCount, ownedItems, crowdDensity);
+  const totalEffectiveBase = power.adjustedBaseCash + power.flatCashBonus;
+  const totalMult = 1 + power.passiveMult;
+  const canReachThreshold = power.estimatedLevelScore >= threshold;
+
+  const itemMultSources = power.multSources.filter(s => s.type === 'flat' || s.type === 'conditional');
+
+  const containerOpacity = useSharedValue(0);
+  useEffect(() => {
+    containerOpacity.value = withDelay(1300, withTiming(1, { duration: 500 }));
+  }, []);
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: containerOpacity.value,
+  }));
+
+  return (
+    <Animated.View style={[previewStyles.container, animStyle]}>
+      <View style={previewStyles.equationRow}>
+        <View style={previewStyles.baseChip}>
+          <Text style={previewStyles.chipLabel}>BASE</Text>
+          <Text style={previewStyles.baseValue}>${totalEffectiveBase.toLocaleString()}</Text>
+        </View>
+
+        <View style={previewStyles.operatorChip}>
+          <Text style={previewStyles.operatorText}>×</Text>
+        </View>
+
+        <View style={previewStyles.multChip}>
+          <Text style={[previewStyles.chipLabel, { color: '#FF4466' }]}>MULT</Text>
+          <Text style={previewStyles.multValue}>{totalMult.toFixed(1)}</Text>
+        </View>
+
+        <View style={previewStyles.operatorChip}>
+          <Text style={previewStyles.operatorText}>=</Text>
+        </View>
+
+        <View style={previewStyles.totalChip}>
+          <Text style={previewStyles.totalValue}>${power.estimatedBountyScore.toLocaleString()}</Text>
+        </View>
+      </View>
+
+      {itemMultSources.length > 0 && (
+        <View style={previewStyles.sourcesRow}>
+          {itemMultSources.map((s, i) => (
+            <View key={i} style={previewStyles.sourceTag}>
+              <Text style={previewStyles.sourceValue}>{s.value}</Text>
+              <Text style={previewStyles.sourceName}>{s.name}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      <View style={previewStyles.potentialRow}>
+        <Text style={previewStyles.potentialLabel}>
+          {bountyCount} bounties × ${power.estimatedBountyScore.toLocaleString()} = 
+        </Text>
+        <Text style={[previewStyles.potentialValue, { color: canReachThreshold ? GameColors.cashGreen : GameColors.accentRed }]}>
+          ${power.estimatedLevelScore.toLocaleString()}
+        </Text>
+      </View>
+    </Animated.View>
+  );
+}
+
+const previewStyles = StyleSheet.create({
+  container: {
+    alignItems: 'center',
+    marginTop: 16,
+    marginBottom: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: 'rgba(26, 26, 46, 0.6)',
+    borderWidth: 1,
+    borderColor: 'rgba(100, 100, 180, 0.2)',
+    maxWidth: 320,
+    width: '100%',
+  },
+  equationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginBottom: 8,
+  },
+  baseChip: {
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: 'rgba(30, 30, 60, 0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(100, 100, 180, 0.4)',
+  },
+  multChip: {
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: 'rgba(60, 15, 15, 0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 68, 68, 0.5)',
+  },
+  totalChip: {
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: 'rgba(0, 40, 20, 0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(0, 255, 136, 0.4)',
+  },
+  operatorChip: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(255, 68, 68, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  operatorText: {
+    color: '#FF4466',
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
+  },
+  chipLabel: {
+    fontSize: 5,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 1,
+    marginBottom: 1,
+  },
+  baseValue: {
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums' as const],
+  },
+  multValue: {
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
+    color: '#FF4466',
+    fontVariant: ['tabular-nums' as const],
+  },
+  totalValue: {
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.cashGreen,
+    fontVariant: ['tabular-nums' as const],
+  },
+  sourcesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 4,
+    marginBottom: 6,
+  },
+  sourceTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 68, 68, 0.3)',
+    backgroundColor: 'rgba(255,255,255,0.03)',
+  },
+  sourceValue: {
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
+    color: '#FF4466',
+  },
+  sourceName: {
+    fontSize: 5,
+    fontFamily: PIXEL_FONT,
+    color: '#FF4466',
+    opacity: 0.7,
+  },
+  potentialRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+  },
+  potentialLabel: {
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 0.5,
+  },
+  potentialValue: {
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
+    fontVariant: ['tabular-nums' as const],
+  },
+});
 
 function StatRow({ label, value, delay, color }: { label: string; value: string; delay: number; color: string }) {
   const opacity = useSharedValue(0);
@@ -239,13 +451,15 @@ export default function LevelStartScreen() {
               delay={1100}
               color={GameColors.breathFull}
             />
-            <StatRow
-              label="BASE REWARD"
-              value={`$${(levelConfig?.baseCashPerBounty ?? 0).toLocaleString()}`}
-              delay={1200}
-              color={GameColors.cashGreen}
-            />
           </View>
+
+          <ScoringPreview
+            baseCash={levelConfig?.baseCashPerBounty ?? 0}
+            bountyCount={effectiveBountyCount}
+            ownedItems={ownedItems}
+            crowdDensity={levelConfig?.crowdDensity ?? 100}
+            threshold={threshold}
+          />
         </View>
 
         {(permanentItems.length > 0 || weapon) && (

@@ -174,20 +174,59 @@ export default function BountyResultScreen() {
           <Animated.View style={[styles.card, detailsAnimStyle]}>
             {targetKilled && (
               <View style={styles.scoreSection}>
-                <View style={styles.scoreRow}>
-                  <Text style={styles.scoreLabel}>Base</Text>
-                  <Text style={styles.scoreValueWhite}>
-                    ${(currentBountyResult.adjustedBaseCash + currentBountyResult.flatCashBonus).toLocaleString()}
-                  </Text>
+                <View style={styles.chipEquationRow}>
+                  <View style={styles.chipBase}>
+                    <Text style={styles.chipLabel}>BASE</Text>
+                    <Text style={styles.chipBaseValue}>
+                      ${(currentBountyResult.adjustedBaseCash + currentBountyResult.flatCashBonus).toLocaleString()}
+                    </Text>
+                  </View>
+                  <View style={styles.chipOperator}>
+                    <Text style={styles.chipOperatorText}>×</Text>
+                  </View>
+                  <View style={styles.chipMult}>
+                    <Text style={[styles.chipLabel, { color: '#FF4466' }]}>MULT</Text>
+                    <Text style={styles.chipMultValue}>{currentBountyResult.totalMult.toFixed(1)}</Text>
+                  </View>
                 </View>
-                <View style={styles.scoreRow}>
-                  <Text style={styles.scoreLabel}>Multiplier</Text>
-                  <Text style={styles.scoreValueRed}>x{currentBountyResult.totalMult.toFixed(1)}</Text>
-                </View>
+
+                {(currentBountyResult.performanceMult > 0 || currentBountyResult.itemMult > 0 || currentBountyResult.consumableMult > 0) && (
+                  <View style={styles.multBreakdownRow}>
+                    <View style={styles.multBreakdownItem}>
+                      <Text style={styles.multBreakdownLabel}>BASE</Text>
+                      <Text style={styles.multBreakdownValue}>1.0x</Text>
+                    </View>
+                    {currentBountyResult.performanceMult > 0 && (
+                      <View style={styles.multBreakdownItem}>
+                        <Text style={styles.multBreakdownLabel}>PERF</Text>
+                        <Text style={[styles.multBreakdownValue, { color: GameColors.accentGold }]}>
+                          +{currentBountyResult.performanceMult.toFixed(1)}x
+                        </Text>
+                      </View>
+                    )}
+                    {currentBountyResult.itemMult > 0 && (
+                      <View style={styles.multBreakdownItem}>
+                        <Text style={styles.multBreakdownLabel}>ITEMS</Text>
+                        <Text style={[styles.multBreakdownValue, { color: '#FF4466' }]}>
+                          +{currentBountyResult.itemMult.toFixed(1)}x
+                        </Text>
+                      </View>
+                    )}
+                    {currentBountyResult.consumableMult > 0 && (
+                      <View style={styles.multBreakdownItem}>
+                        <Text style={styles.multBreakdownLabel}>CONS</Text>
+                        <Text style={[styles.multBreakdownValue, { color: GameColors.breathFull }]}>
+                          +{currentBountyResult.consumableMult.toFixed(1)}x
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                )}
+
                 <View style={styles.divider} />
-                <View style={styles.scoreRow}>
-                  <Text style={styles.totalLabel}>Bounty Score</Text>
-                  <Text style={styles.totalValue}>${currentBountyResult.bountyScore.toLocaleString()}</Text>
+                <View style={styles.chipTotal}>
+                  <Text style={[styles.chipLabel, { color: GameColors.cashGreen }]}>BOUNTY SCORE</Text>
+                  <Text style={styles.chipTotalValue}>${currentBountyResult.bountyScore.toLocaleString()}</Text>
                 </View>
               </View>
             )}
@@ -324,44 +363,106 @@ const styles = StyleSheet.create({
     padding: 16,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(51, 51, 85, 0.5)',
-  },
-  scoreRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 6,
   },
-  scoreLabel: {
-    color: GameColors.textSecondary,
+  chipEquationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  chipBase: {
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(30, 30, 60, 0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(100, 100, 180, 0.4)',
+  },
+  chipMult: {
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(60, 15, 15, 0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 68, 68, 0.5)',
+  },
+  chipOperator: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255, 68, 68, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  chipOperatorText: {
+    color: '#FF4466',
     fontSize: 9,
     fontFamily: PIXEL_FONT,
   },
-  scoreValueWhite: {
+  chipLabel: {
+    fontSize: 5,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 1.5,
+    marginBottom: 1,
+  },
+  chipBaseValue: {
     color: GameColors.textPrimary,
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
   },
-  scoreValueRed: {
-    color: '#FF4444',
-    fontSize: 10,
+  chipMultValue: {
+    color: '#FF4466',
+    fontSize: 12,
     fontFamily: PIXEL_FONT,
+    fontVariant: ['tabular-nums' as const],
+  },
+  multBreakdownRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
+    marginBottom: 6,
+    paddingHorizontal: 8,
+  },
+  multBreakdownItem: {
+    alignItems: 'center',
+    gap: 1,
+  },
+  multBreakdownLabel: {
+    fontSize: 5,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 1,
+  },
+  multBreakdownValue: {
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textSecondary,
     fontVariant: ['tabular-nums' as const],
   },
   divider: {
     height: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     marginVertical: 6,
+    width: '100%',
   },
-  totalLabel: {
-    color: GameColors.cashGreen,
-    fontSize: 9,
-    fontFamily: PIXEL_FONT,
-    letterSpacing: 1,
+  chipTotal: {
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0, 40, 20, 0.6)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(0, 255, 136, 0.3)',
   },
-  totalValue: {
+  chipTotalValue: {
     color: GameColors.cashGreen,
-    fontSize: 14,
+    fontSize: 16,
     fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
   },
