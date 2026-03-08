@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, Image, StyleSheet, TouchableOpacity, Modal, Pressable, Dimensions, ScrollView } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useGameState } from '@/contexts/GameStateContext';
 import { getOwnedPermanentItems } from '@/engine/itemSystem';
@@ -8,6 +8,9 @@ import { getTargetAsset, TARGET_NAMES } from '@/engine/assetRegistry';
 import { GameColors } from '@/constants/colors';
 import { PIXEL_FONT } from '@/constants/fonts';
 import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
+
+const { width: SCREEN_W } = Dimensions.get('window');
+const PORTRAIT_SIZE = 110;
 
 function BulletIndicator({ total, remaining }: { total: number; remaining: number }) {
   const bullets = [];
@@ -88,36 +91,122 @@ function RunningScore({ score }: { score: number }) {
   );
 }
 
-function TargetPortraitRow({ targetIndices, killedTargetIndices }: { targetIndices: number[]; killedTargetIndices: number[] }) {
+function DossierModal({ visible, onClose, targetIndices, killedTargetIndices }: {
+  visible: boolean;
+  onClose: () => void;
+  targetIndices: number[];
+  killedTargetIndices: number[];
+}) {
   return (
-    <View style={styles.targetPortraitRow}>
-      {targetIndices.map((tIdx, i) => {
-        const isKilled = killedTargetIndices.includes(tIdx);
-        const portrait = getTargetAsset(tIdx);
-        const name = TARGET_NAMES[tIdx] ?? '???';
-        return (
-          <View key={`${tIdx}-${i}`} style={[styles.targetPortrait, isKilled && styles.targetPortraitKilled]}>
-            {portrait ? (
-              <View style={styles.targetPortraitClip}>
-                <Image source={portrait as any} style={styles.targetPortraitImage} resizeMode="contain" />
-              </View>
-            ) : (
-              <View style={styles.targetPortraitClip}>
-                <Ionicons name="person" size={16} color={GameColors.textMuted} />
-              </View>
-            )}
-            {isKilled && (
-              <View style={styles.targetKilledOverlay}>
-                <Text style={styles.targetKilledX}>✕</Text>
-              </View>
-            )}
-            <Text style={[styles.targetPortraitName, isKilled && styles.targetPortraitNameKilled]} numberOfLines={1}>
-              {name.replace('The ', '')}
-            </Text>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <Pressable style={dossierStyles.modalBackdrop} onPress={onClose}>
+        <Pressable style={dossierStyles.modalCard} onPress={() => {}}>
+          <View style={dossierStyles.cardHeader}>
+            <Text style={dossierStyles.cardLabel}>TARGET DOSSIER</Text>
+            <TouchableOpacity onPress={onClose} testID="dossier-close">
+              <Ionicons name="close" size={24} color={GameColors.textSecondary} />
+            </TouchableOpacity>
           </View>
-        );
-      })}
-    </View>
+
+          <ScrollView style={dossierStyles.cardBody} contentContainerStyle={dossierStyles.cardBodyContent}>
+            {targetIndices.map((tIdx, i) => {
+              const portrait = getTargetAsset(tIdx);
+              const name = TARGET_NAMES[tIdx] ?? 'Unknown';
+              const isKilled = killedTargetIndices.includes(tIdx);
+
+              return (
+                <View key={`${tIdx}-${i}`} style={[dossierStyles.targetEntry, isKilled && dossierStyles.targetEntryKilled]}>
+                  <View style={dossierStyles.portraitContainer}>
+                    {portrait ? (
+                      <View style={dossierStyles.portraitClip}>
+                        <Image
+                          source={portrait as any}
+                          style={{ width: PORTRAIT_SIZE, height: PORTRAIT_SIZE }}
+                          resizeMode="contain"
+                        />
+                      </View>
+                    ) : (
+                      <View style={dossierStyles.portraitClip}>
+                        <Ionicons name="person" size={48} color={GameColors.textMuted} />
+                      </View>
+                    )}
+                    <View style={dossierStyles.portraitFrame} />
+                    {isKilled && (
+                      <View style={dossierStyles.killedOverlay}>
+                        <Text style={dossierStyles.killedX}>ELIMINATED</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={dossierStyles.targetLabel}>TARGET {i + 1}</Text>
+                  <Text style={[dossierStyles.targetName, isKilled && dossierStyles.targetNameKilled]}>{name}</Text>
+                </View>
+              );
+            })}
+          </ScrollView>
+
+          <View style={dossierStyles.cardFooter}>
+            <Text style={dossierStyles.footerText}>CONFIDENTIAL</Text>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function TargetPortraitRow({ targetIndices, killedTargetIndices }: { targetIndices: number[]; killedTargetIndices: number[] }) {
+  const [dossierOpen, setDossierOpen] = useState(false);
+
+  return (
+    <>
+      <TouchableOpacity
+        style={styles.targetPortraitRow}
+        onPress={() => setDossierOpen(true)}
+        activeOpacity={0.7}
+        testID="target-portrait-row"
+      >
+        {targetIndices.map((tIdx, i) => {
+          const isKilled = killedTargetIndices.includes(tIdx);
+          const portrait = getTargetAsset(tIdx);
+          const name = TARGET_NAMES[tIdx] ?? '???';
+          return (
+            <View key={`${tIdx}-${i}`} style={[styles.targetPortrait, isKilled && styles.targetPortraitKilled]}>
+              {portrait ? (
+                <View style={styles.targetPortraitClip}>
+                  <Image source={portrait as any} style={styles.targetPortraitImage} resizeMode="contain" />
+                </View>
+              ) : (
+                <View style={styles.targetPortraitClip}>
+                  <Ionicons name="person" size={16} color={GameColors.textMuted} />
+                </View>
+              )}
+              {isKilled && (
+                <View style={styles.targetKilledOverlay}>
+                  <Text style={styles.targetKilledX}>✕</Text>
+                </View>
+              )}
+              <Text style={[styles.targetPortraitName, isKilled && styles.targetPortraitNameKilled]} numberOfLines={1}>
+                {name.replace('The ', '')}
+              </Text>
+            </View>
+          );
+        })}
+        <View style={styles.viewDossierHint}>
+          <Ionicons name="eye-outline" size={12} color={GameColors.textMuted} />
+        </View>
+      </TouchableOpacity>
+
+      <DossierModal
+        visible={dossierOpen}
+        onClose={() => setDossierOpen(false)}
+        targetIndices={targetIndices}
+        killedTargetIndices={killedTargetIndices}
+      />
+    </>
   );
 }
 
@@ -178,6 +267,113 @@ export default function LevelHud() {
     </View>
   );
 }
+
+const dossierStyles = StyleSheet.create({
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalCard: {
+    width: Math.min(SCREEN_W * 0.9, 360),
+    maxHeight: '80%',
+    backgroundColor: GameColors.uiPanelBg,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: GameColors.uiPanelBorder,
+    overflow: 'hidden',
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: GameColors.uiPanelBorder,
+  },
+  cardLabel: {
+    color: GameColors.accentRed,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
+    letterSpacing: 2,
+  },
+  cardBody: {
+    flexGrow: 0,
+  },
+  cardBodyContent: {
+    padding: 16,
+    gap: 16,
+  },
+  targetEntry: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  targetEntryKilled: {
+    opacity: 0.5,
+  },
+  portraitContainer: {
+    width: PORTRAIT_SIZE,
+    height: PORTRAIT_SIZE,
+    borderRadius: 8,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  portraitClip: {
+    width: PORTRAIT_SIZE,
+    height: PORTRAIT_SIZE,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  portraitFrame: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: GameColors.accentGold,
+  },
+  killedOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  killedX: {
+    color: GameColors.accentRed,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
+    letterSpacing: 2,
+  },
+  targetLabel: {
+    color: GameColors.textSecondary,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
+    letterSpacing: 2,
+  },
+  targetName: {
+    color: GameColors.textPrimary,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
+    textAlign: 'center',
+  },
+  targetNameKilled: {
+    textDecorationLine: 'line-through',
+    color: GameColors.textMuted,
+  },
+  cardFooter: {
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: GameColors.uiPanelBorder,
+    alignItems: 'center',
+  },
+  footerText: {
+    color: GameColors.textMuted,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
+    letterSpacing: 3,
+  },
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -386,5 +582,9 @@ const styles = StyleSheet.create({
   targetPortraitNameKilled: {
     textDecorationLine: 'line-through' as const,
     color: GameColors.textMuted,
+  },
+  viewDossierHint: {
+    marginLeft: 2,
+    opacity: 0.5,
   },
 });

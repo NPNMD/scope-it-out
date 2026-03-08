@@ -30,10 +30,10 @@
 - `components/game/NpcLayer.tsx` — NPC sprite rendering with spritesheet animation, grayscale toggle, viewport culling
 - `components/game/ScopeOverlay.tsx` — ScopeVignette + ScopeCrosshair; exports getScopeRadius/getScopeMagnification
 - `components/game/SplatEffect.tsx` — Blood splat decals, screen shake, haptic feedback
-- `components/hud/DossierCard.tsx` — Target portrait thumbnail + expandable modal with descriptors
+- `components/hud/DossierCard.tsx` — (UNUSED — dossier modal now integrated into LevelHud)
 - `components/hud/TouchControls.tsx` — Mobile buttons (fire, breath hold, zoom) + bullet display + web keyboard hints
 - `components/hud/ScorePopup.tsx` — Balatro-style score animation (base cash → multiplier → total)
-- `components/hud/LevelHud.tsx` — Level progress HUD: level number, bounty counter, bullet icons, score threshold progress bar, active items
+- `components/hud/LevelHud.tsx` — Level progress HUD: level number, bounty counter, bullet icons, score threshold progress bar, active items, tappable target portrait row with multi-target dossier modal
 - `components/screens/TitleScreen.tsx` — Main menu with animated tactical UI
 - `components/screens/LevelStartScreen.tsx` — Level "blind" reveal with threshold, bounty count, items display
 - `components/screens/BriefingScreen.tsx` — Bounty briefing with target dossier, bullets, time limit, level progress

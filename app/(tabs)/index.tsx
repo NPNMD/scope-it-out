@@ -3,7 +3,6 @@ import { View, StyleSheet, Platform, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useInput } from '@/contexts/InputContext';
 import { useGameState } from '@/contexts/GameStateContext';
-import DossierCard from '@/components/hud/DossierCard';
 import TouchControls from '@/components/hud/TouchControls';
 import LevelHud from '@/components/hud/LevelHud';
 import TitleScreen from '@/components/screens/TitleScreen';
@@ -70,14 +69,11 @@ function TimerDisplay({ timeRemaining }: { timeRemaining: number }) {
 function GameHUDOverlay() {
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === 'web' ? 67 : insets.top;
-  const { scopeState, targetIndex, timeRemaining } = useGameState();
+  const { scopeState, timeRemaining } = useGameState();
 
   return (
     <View style={[styles.hudOverlay, { pointerEvents: 'box-none' }]}>
       <View style={[styles.topHud, { top: topInset + 8, pointerEvents: 'box-none' }]}>
-        <View style={styles.dossierCorner}>
-          <DossierCard targetIndex={targetIndex} />
-        </View>
         <View style={styles.topCenter}>
           <TimerDisplay timeRemaining={timeRemaining} />
         </View>
@@ -180,10 +176,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   topCenter: {
-    alignItems: 'center',
-  },
-  dossierCorner: {
-    flexDirection: 'row',
     alignItems: 'center',
   },
   levelHudPosition: {
