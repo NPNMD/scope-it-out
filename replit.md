@@ -52,8 +52,8 @@
 - `engine/npcManager.ts` — NPC spawning, path-network movement, flee/scatter AI states
 - `engine/scopePhysics.ts` — Perlin noise sway, breath hold (3s stamina, 70% reduction), zoom
 - `engine/hitDetection.ts` — Point-in-rect collision, z-ordered front-to-back
-- `engine/spriteSheet.ts` — Frame extraction from spritesheets (32x32 frames, 3x render scale)
-- `engine/assetRegistry.ts` — Typed asset registry + target names/descriptors (10 targets, 10 crowd NPCs, 30 env assets)
+- `engine/spriteSheet.ts` — Frame extraction from spritesheets (96x96 frames, 1x render scale)
+- `engine/assetRegistry.ts` — Typed asset registry + target names (50 targets, 10 crowd NPCs, 30 env assets)
 - `engine/levelLayout.ts` — City scene generator with parameterized city generation (variable world size, road layout, crowd density)
 - `lib/perlin.ts` — 2D Perlin noise for crosshair sway
 
@@ -69,8 +69,9 @@
 - All game assets are pre-generated and bundled as static PNGs
 - CanvasKit WASM served from Express backend
 - Web: Uses WithSkiaWeb + React.lazy() to defer Skia imports until CanvasKit loaded
-- NPC spritesheets: 160x128 (5 cols x 4 rows of 32x32 frames, 4 directional rows)
+- NPC spritesheets: 480x384 (5 cols x 4 rows of 96x96 frames, 4 directional rows)
 - Target NPC rendered 12% larger with brightness boost for visual distinction
+- 50 unique target characters (Flamingo through Judge) with distinct pixel art designs
 - Per-kill Balatro-style score popup (base × mult = total) with running level total
 - LevelHud shows targets remaining counter, active items, weapon badge, running score
 

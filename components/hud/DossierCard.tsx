@@ -10,7 +10,7 @@ import {
   Text,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { getTargetAsset, TARGET_DESCRIPTORS, TARGET_NAMES } from '@/engine/assetRegistry';
+import { getTargetAsset, TARGET_NAMES } from '@/engine/assetRegistry';
 import { GameColors } from '@/constants/colors';
 
 interface DossierCardProps {
@@ -18,18 +18,15 @@ interface DossierCardProps {
 }
 
 const THUMBNAIL_SIZE = 56;
-const SPRITE_SIZE = 32;
+const SPRITE_SIZE = 96;
 const SHEET_COLS = 5;
 const SHEET_ROWS = 4;
-const SHEET_W = SPRITE_SIZE * SHEET_COLS;
-const SHEET_H = SPRITE_SIZE * SHEET_ROWS;
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
 export default function DossierCard({ targetIndex }: DossierCardProps) {
   const [expanded, setExpanded] = useState(false);
 
   const imageSource = getTargetAsset(targetIndex);
-  const descriptors = TARGET_DESCRIPTORS[targetIndex] ?? [];
   const name = TARGET_NAMES[targetIndex] ?? 'Unknown';
 
   if (!imageSource) return null;
@@ -88,14 +85,6 @@ export default function DossierCard({ targetIndex }: DossierCardProps) {
 
               <View style={styles.infoSection}>
                 <Text style={styles.targetName}>{name}</Text>
-                <View style={styles.divider} />
-                <Text style={styles.descriptorLabel}>IDENTIFYING FEATURES</Text>
-                {descriptors.map((desc, i) => (
-                  <View key={i} style={styles.descriptorRow}>
-                    <View style={styles.bullet} />
-                    <Text style={styles.descriptorText}>{desc}</Text>
-                  </View>
-                ))}
               </View>
             </View>
 
@@ -198,34 +187,6 @@ const styles = StyleSheet.create({
     fontWeight: '700' as const,
     textAlign: 'center',
     marginBottom: 8,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: GameColors.uiPanelBorder,
-    marginBottom: 12,
-  },
-  descriptorLabel: {
-    color: GameColors.textMuted,
-    fontSize: 10,
-    fontWeight: '600' as const,
-    letterSpacing: 1.5,
-    marginBottom: 8,
-  },
-  descriptorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  bullet: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: GameColors.accentGold,
-    marginRight: 10,
-  },
-  descriptorText: {
-    color: GameColors.textSecondary,
-    fontSize: 14,
   },
   cardFooter: {
     paddingVertical: 8,

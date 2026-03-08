@@ -291,33 +291,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700' as const,
   },
-  divider: {
-    height: 1,
-    backgroundColor: GameColors.hudBorder,
-    marginVertical: 10,
-  },
-  descriptorLabel: {
-    color: GameColors.textSecondary,
-    fontSize: 9,
-    letterSpacing: 2,
-    marginBottom: 6,
-  },
-  descriptorRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 3,
-  },
-  bullet: {
-    color: GameColors.accentGold,
-    fontSize: 12,
-    marginRight: 6,
-    fontWeight: '700' as const,
-  },
-  descriptorText: {
-    color: GameColors.textPrimary,
-    fontSize: 13,
-    flex: 1,
-  },
   detailsRow: {
     flexDirection: 'row',
     gap: 12,
