@@ -4,8 +4,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useGameState } from '@/contexts/GameStateContext';
 import { TARGET_NAMES, TARGET_DESCRIPTORS, getTargetAsset } from '@/engine/assetRegistry';
-import { getOwnedConsumables, getItemDefinition } from '@/engine/itemSystem';
-import { getWeaponDefinition } from '@/engine/weaponSystem';
+import {
+  getOwnedConsumables,
+  getOwnedPermanentItems,
+  getItemDefinition,
+  getItemStatTags,
+} from '@/engine/itemSystem';
+import {
+  getWeaponDefinition,
+  WEAPON_CLASS_COLORS,
+} from '@/engine/weaponSystem';
 import { GameColors } from '@/constants/colors';
 import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 
@@ -32,11 +40,35 @@ export default function BriefingScreen() {
   } = useGameState();
 
   const consumables = getOwnedConsumables(ownedItems);
+  const permanentItems = getOwnedPermanentItems(ownedItems);
   const weapon = getWeaponDefinition(equippedWeaponId);
   const weaponIcon = weapon ? WEAPON_ICON_MAP[weapon.icon] : null;
+  const weaponClassColor = weapon ? WEAPON_CLASS_COLORS[weapon.weaponClass] : GameColors.textMuted;
 
   const allTargetIndices = targetIndices;
   const threshold = levelConfig?.threshold ?? 0;
+
+  const loadoutStats: { label: string; value: string; color: string }[] = [];
+  if (weapon) {
+    if (weapon.stats.scoreMultiplier !== 1.0) {
+      loadoutStats.push({ label: 'Weapon Mult', value: `${weapon.stats.scoreMultiplier}x`, color: '#FF4466' });
+    }
+    if (weapon.stats.swayMultiplier !== 1.0) {
+      loadoutStats.push({ label: 'Sway', value: `${Math.round(weapon.stats.swayMultiplier * 100)}%`, color: '#AA66FF' });
+    }
+    if (weapon.stats.maxZoom !== 2) {
+      loadoutStats.push({ label: 'Zoom', value: `${weapon.stats.maxZoom}x`, color: '#AA66FF' });
+    }
+    if (weapon.stats.breathDurationMod > 0) {
+      loadoutStats.push({ label: 'Breath', value: `+${weapon.stats.breathDurationMod}s`, color: '#44AAFF' });
+    }
+  }
+  for (const item of permanentItems) {
+    const tags = getItemStatTags(item.effect);
+    for (const tag of tags) {
+      loadoutStats.push({ label: `${item.name}`, value: tag.value, color: tag.type === 'mult' ? '#FF4466' : tag.type === 'add' ? '#44AAFF' : '#AA66FF' });
+    }
+  }
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: GameColors.background }} contentContainerStyle={[styles.container, { paddingTop: topInset + 20, paddingBottom: bottomInset + 20 }]}>
@@ -85,9 +117,24 @@ export default function BriefingScreen() {
           {weaponIcon && (
             <Image source={weaponIcon} style={styles.weaponIcon} resizeMode="contain" />
           )}
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.weaponName}>{weapon.name}</Text>
-            <Text style={styles.weaponClass}>{weapon.weaponClass.toUpperCase()}</Text>
+            <Text style={[styles.weaponClass, { color: weaponClassColor }]}>{weapon.weaponClass.toUpperCase()} — TIER {weapon.tier}</Text>
+          </View>
+          <Text style={styles.weaponScoreMult}>{weapon.stats.scoreMultiplier}x</Text>
+        </View>
+      )}
+
+      {loadoutStats.length > 0 && (
+        <View style={styles.loadoutStatsPanel}>
+          <Text style={styles.loadoutStatsTitle}>LOADOUT MODIFIERS</Text>
+          <View style={styles.loadoutStatsGrid}>
+            {loadoutStats.map((stat, i) => (
+              <View key={i} style={[styles.loadoutStatChip, { borderColor: stat.color + '44' }]}>
+                <Text style={[styles.loadoutStatValue, { color: stat.color }]}>{stat.value}</Text>
+                <Text style={styles.loadoutStatLabel} numberOfLines={1}>{stat.label}</Text>
+              </View>
+            ))}
           </View>
         </View>
       )}
@@ -382,6 +429,55 @@ const styles = StyleSheet.create({
     fontSize: 9,
     letterSpacing: 2,
     fontWeight: '600' as const,
+  },
+  weaponScoreMult: {
+    fontSize: 18,
+    fontWeight: '800' as const,
+    color: '#FF4466',
+  },
+  loadoutStatsPanel: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: GameColors.uiPanelBg,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: GameColors.hudBorder,
+    padding: 10,
+    marginBottom: 16,
+  },
+  loadoutStatsTitle: {
+    color: GameColors.textMuted,
+    fontSize: 9,
+    letterSpacing: 2,
+    fontWeight: '700' as const,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  loadoutStatsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  loadoutStatChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.03)',
+  },
+  loadoutStatValue: {
+    fontSize: 12,
+    fontWeight: '800' as const,
+  },
+  loadoutStatLabel: {
+    fontSize: 9,
+    color: GameColors.textMuted,
+    fontWeight: '600' as const,
+    maxWidth: 80,
   },
   consumableSection: {
     width: '100%',

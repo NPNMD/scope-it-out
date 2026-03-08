@@ -361,6 +361,80 @@ export function getSellPrice(item: ItemDefinition): number {
   return Math.floor(item.cost * 0.5);
 }
 
+export interface StatTag {
+  label: string;
+  value: string;
+  type: 'mult' | 'add' | 'base' | 'special';
+}
+
+const CONDITION_LABELS: Record<string, string> = {
+  cleanKill: 'Clean Kill',
+  doubleShot: 'Double Tap',
+  speedKill: 'Speed Kill',
+  perfectLevel: 'Perfect Level',
+  streak: 'Per Streak',
+  crowdScale: 'Per Crowd',
+};
+
+export function getItemStatTags(effect: ItemEffect): StatTag[] {
+  const tags: StatTag[] = [];
+
+  if (effect.flatMult !== undefined) {
+    tags.push({ label: 'MULT', value: `+${effect.flatMult}x`, type: 'mult' });
+  }
+  if (effect.conditionalMult) {
+    const condLabel = CONDITION_LABELS[effect.conditionalMult.condition] ?? effect.conditionalMult.condition;
+    tags.push({ label: condLabel, value: `+${effect.conditionalMult.value}x`, type: 'mult' });
+  }
+  if (effect.extraBullets !== undefined) {
+    tags.push({ label: 'BULLETS', value: `+${effect.extraBullets}`, type: 'add' });
+  }
+  if (effect.extraBounties !== undefined) {
+    tags.push({ label: 'BOUNTIES', value: `+${effect.extraBounties}`, type: 'add' });
+  }
+  if (effect.swayReduction !== undefined) {
+    tags.push({ label: 'SWAY', value: `-${Math.round(effect.swayReduction * 100)}%`, type: 'base' });
+  }
+  if (effect.breathDuration !== undefined) {
+    tags.push({ label: 'BREATH', value: `${effect.breathDuration}s`, type: 'base' });
+  }
+  if (effect.maxZoom !== undefined) {
+    tags.push({ label: 'ZOOM', value: `${effect.maxZoom}x`, type: 'base' });
+  }
+  if (effect.scopeSpeedMult !== undefined) {
+    tags.push({ label: 'SCOPE SPD', value: `${effect.scopeSpeedMult}x`, type: 'base' });
+  }
+  if (effect.baseCashMult !== undefined) {
+    tags.push({ label: 'BASE $', value: `+${Math.round(effect.baseCashMult * 100)}%`, type: 'mult' });
+  }
+  if (effect.flatCashBonus !== undefined) {
+    tags.push({ label: 'BONUS $', value: `+$${effect.flatCashBonus}`, type: 'add' });
+  }
+  if (effect.speedBonusMult !== undefined) {
+    tags.push({ label: 'SPEED $', value: `+${Math.round(effect.speedBonusMult * 100)}%`, type: 'mult' });
+  }
+  if (effect.tempMult !== undefined) {
+    tags.push({ label: '1x MULT', value: `+${effect.tempMult}x`, type: 'mult' });
+  }
+  if (effect.tempBullets !== undefined) {
+    tags.push({ label: '1x AMMO', value: `+${effect.tempBullets}`, type: 'add' });
+  }
+  if (effect.tempTime !== undefined) {
+    tags.push({ label: '1x TIME', value: `+${effect.tempTime}s`, type: 'add' });
+  }
+  if (effect.targetHighlight !== undefined) {
+    tags.push({ label: 'HIGHLIGHT', value: `${effect.targetHighlight}s`, type: 'special' });
+  }
+  if (effect.retryOnFail) {
+    tags.push({ label: 'RETRY', value: '1x', type: 'special' });
+  }
+  if (effect.shopReroll) {
+    tags.push({ label: 'REROLL', value: 'Shop', type: 'special' });
+  }
+
+  return tags;
+}
+
 export function getTotalExtraBullets(owned: OwnedItem[]): number {
   return getOwnedPermanentItems(owned).reduce((sum, item) => sum + (item.effect.extraBullets ?? 0), 0);
 }

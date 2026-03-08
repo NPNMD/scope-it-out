@@ -31,11 +31,13 @@ import {
   getOwnedPermanentItems,
   getOwnedConsumables,
   getSellPrice,
+  getItemStatTags,
   MAX_PERMANENT_SLOTS,
   MAX_CONSUMABLE_SLOTS,
   canAddPermanentItem,
   canAddConsumable,
 } from '@/engine/itemSystem';
+import type { StatTag } from '@/engine/itemSystem';
 import {
   WeaponDefinition,
   generateWeaponOfferings,
@@ -64,6 +66,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   scope: 'SCOPE',
   score: 'SCORE',
   consumable: 'CONSUMABLE',
+};
+
+const STAT_TYPE_COLORS: Record<string, string> = {
+  mult: '#FF4466',
+  add: '#44AAFF',
+  base: '#AA66FF',
+  special: '#FFD700',
 };
 
 function ShopItemCard({
@@ -97,6 +106,7 @@ function ShopItemCard({
   }, [isDisabled, onBuy, scale]);
 
   const iconSource = ICON_MAP[item.icon];
+  const statTags = getItemStatTags(item.effect);
 
   return (
     <Animated.View
@@ -124,6 +134,20 @@ function ShopItemCard({
 
           <Text style={styles.cardName} numberOfLines={1}>{item.name}</Text>
           <Text style={styles.cardDesc} numberOfLines={2}>{item.description}</Text>
+
+          {statTags.length > 0 && (
+            <View style={styles.statTagsRow}>
+              {statTags.map((tag, i) => {
+                const tagColor = STAT_TYPE_COLORS[tag.type] ?? GameColors.textMuted;
+                return (
+                  <View key={i} style={[styles.statTag, { borderColor: tagColor }]}>
+                    <Text style={[styles.statTagValue, { color: tagColor }]}>{tag.value}</Text>
+                    <Text style={[styles.statTagLabel, { color: tagColor }]}>{tag.label}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </View>
 
         <TouchableOpacity
@@ -163,6 +187,8 @@ function OwnedItemBadge({
 }) {
   const catColor = CATEGORY_COLORS[item.category] ?? GameColors.textMuted;
   const iconSource = ICON_MAP[item.icon];
+  const statTags = getItemStatTags(item.effect);
+  const primaryStat = statTags[0];
 
   return (
     <TouchableOpacity
@@ -175,7 +201,14 @@ function OwnedItemBadge({
       ) : (
         <MaterialCommunityIcons name="package-variant" size={16} color={catColor} />
       )}
-      <Text style={styles.ownedBadgeName} numberOfLines={1}>{item.name}</Text>
+      <View>
+        <Text style={styles.ownedBadgeName} numberOfLines={1}>{item.name}</Text>
+        {primaryStat && (
+          <Text style={[styles.ownedBadgeStat, { color: STAT_TYPE_COLORS[primaryStat.type] ?? GameColors.textMuted }]} numberOfLines={1}>
+            {primaryStat.value} {primaryStat.label}
+          </Text>
+        )}
+      </View>
     </TouchableOpacity>
   );
 }
@@ -624,6 +657,33 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     minHeight: 28,
   },
+  statTagsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 4,
+    marginTop: 6,
+  },
+  statTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+  },
+  statTagValue: {
+    fontSize: 11,
+    fontWeight: '800' as const,
+  },
+  statTagLabel: {
+    fontSize: 8,
+    fontWeight: '600' as const,
+    opacity: 0.7,
+    letterSpacing: 0.5,
+  },
   buyButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -715,6 +775,11 @@ const styles = StyleSheet.create({
     fontWeight: '600' as const,
     color: GameColors.textSecondary,
     maxWidth: 80,
+  },
+  ownedBadgeStat: {
+    fontSize: 9,
+    fontWeight: '700' as const,
+    marginTop: 1,
   },
   emptyText: {
     fontSize: 12,
