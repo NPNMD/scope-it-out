@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 import { useGameState } from '@/contexts/GameStateContext';
 import { getOwnedPermanentItems, getOwnedConsumables, ItemDefinition } from '@/engine/itemSystem';
@@ -336,21 +337,21 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   difficultyLabel: {
-    fontSize: 13,
-    fontWeight: '700' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 6,
     marginBottom: 8,
   },
   levelLabel: {
-    fontSize: 14,
-    fontWeight: '600' as const,
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     letterSpacing: 8,
     textAlign: 'center',
   },
   levelNumber: {
-    fontSize: 64,
-    fontWeight: '900' as const,
+    fontSize: 36,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textPrimary,
     textAlign: 'center',
     textShadowColor: 'rgba(255, 34, 68, 0.5)',
@@ -358,16 +359,16 @@ const styles = StyleSheet.create({
     textShadowRadius: 30,
   },
   locationName: {
-    fontSize: 16,
-    fontWeight: '800' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textPrimary,
     letterSpacing: 4,
     textAlign: 'center' as const,
     marginTop: 8,
   },
   locationDesc: {
-    fontSize: 11,
-    fontWeight: '500' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     textAlign: 'center' as const,
     marginTop: 4,
@@ -383,15 +384,15 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   thresholdLabel: {
-    fontSize: 11,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     letterSpacing: 4,
     marginBottom: 6,
   },
   thresholdValue: {
-    fontSize: 36,
-    fontWeight: '900' as const,
+    fontSize: 22,
+    fontFamily: PIXEL_FONT,
     color: GameColors.accentRed,
     textAlign: 'center',
     textShadowColor: 'rgba(255, 34, 68, 0.4)',
@@ -413,22 +414,22 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.06)',
   },
   statLabel: {
-    fontSize: 12,
-    fontWeight: '600' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     letterSpacing: 2,
   },
   statValue: {
-    fontSize: 16,
-    fontWeight: '800' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
   },
   loadoutSection: {
     alignItems: 'center',
     marginBottom: 20,
   },
   loadoutTitle: {
-    fontSize: 11,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     letterSpacing: 4,
     marginBottom: 10,
@@ -451,8 +452,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   itemSlotName: {
-    fontSize: 11,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     color: GameColors.accentGold,
     maxWidth: 80,
   },
@@ -474,8 +475,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   consumableText: {
-    fontSize: 10,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     color: GameColors.breathFull,
   },
   weaponLoadoutRow: {
@@ -495,13 +496,13 @@ const styles = StyleSheet.create({
     height: 24,
   },
   weaponLoadoutName: {
-    fontSize: 13,
-    fontWeight: '700' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textPrimary,
   },
   weaponLoadoutClass: {
-    fontSize: 9,
-    fontWeight: '600' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     letterSpacing: 2,
   },
@@ -523,8 +524,8 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.97 }],
   },
   beginText: {
-    fontSize: 18,
-    fontWeight: '900' as const,
+    fontSize: 11,
+    fontFamily: PIXEL_FONT,
     color: GameColors.background,
     letterSpacing: 6,
   },

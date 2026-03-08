@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { getTargetAsset, TARGET_NAMES } from '@/engine/assetRegistry';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 
 interface DossierCardProps {
   targetIndex: number;
@@ -154,8 +155,8 @@ const styles = StyleSheet.create({
   },
   cardLabel: {
     color: GameColors.accentRed,
-    fontSize: 12,
-    fontWeight: '700' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
   },
   cardBody: {
@@ -181,8 +182,8 @@ const styles = StyleSheet.create({
   },
   targetName: {
     color: GameColors.textPrimary,
-    fontSize: 20,
-    fontWeight: '700' as const,
+    fontSize: 13,
+    fontFamily: PIXEL_FONT,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -194,8 +195,8 @@ const styles = StyleSheet.create({
   },
   footerText: {
     color: GameColors.textMuted,
-    fontSize: 9,
-    fontWeight: '600' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 3,
   },
 });

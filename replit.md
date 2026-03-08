@@ -125,6 +125,14 @@ menu → levelStart → briefing → playing → bountyResult → (next bounty o
 - Android: Expo native build via EAS
 - Steam/PC: Expo web export wrapped in Electron
 
+## Typography
+- Pixel font: PressStart2P_400Regular from @expo-google-fonts/press-start-2p
+- Font loaded in `app/_layout.tsx` with `useFonts()` — app blocks render until font is loaded
+- Font constant: `PIXEL_FONT` exported from `constants/fonts.ts`
+- Applied to ALL game UI text: TitleScreen, LevelStartScreen, BriefingScreen, ShopScreen, BountyResultScreen, GameOverScreen, SettingsScreen, LevelHud, DossierCard, ScorePopup, TouchControls, GameCanvas countdown, index.tsx timer
+- Press Start 2P has no weight variants — fontWeight is NOT used with this font
+- Font sizes reduced ~30-40% from standard (pixel fonts render larger at equivalent pt sizes)
+
 ## Important Technical Notes
 - metro.config.js: wasm added to assetExts for Metro bundler
 - @shopify/react-native-skia@2.4.21 (Expo expects 2.2.12 but works)

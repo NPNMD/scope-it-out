@@ -4,6 +4,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useInput } from '@/contexts/InputContext';
 import { useGameState } from '@/contexts/GameStateContext';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 
 function WebKeyHints() {
   return (
@@ -204,9 +205,9 @@ const styles = StyleSheet.create({
     opacity: 0.3,
   },
   bulletText: {
+    fontFamily: PIXEL_FONT,
     color: GameColors.accentGold,
-    fontSize: 11,
-    fontWeight: '700' as const,
+    fontSize: 7,
     marginTop: 2,
   },
   webHintsContainer: {
@@ -225,9 +226,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   hintKey: {
+    fontFamily: PIXEL_FONT,
     color: GameColors.textPrimary,
-    fontSize: 11,
-    fontWeight: '600' as const,
+    fontSize: 7,
     backgroundColor: 'rgba(255,255,255,0.12)',
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -237,7 +238,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   hintLabel: {
+    fontFamily: PIXEL_FONT,
     color: GameColors.textSecondary,
-    fontSize: 11,
+    fontSize: 7,
   },
 });

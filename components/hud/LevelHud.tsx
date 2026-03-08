@@ -6,6 +6,7 @@ import { getOwnedPermanentItems } from '@/engine/itemSystem';
 import { getWeaponDefinition } from '@/engine/weaponSystem';
 import { getTargetAsset, TARGET_NAMES } from '@/engine/assetRegistry';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 
 function BulletIndicator({ total, remaining }: { total: number; remaining: number }) {
@@ -201,14 +202,14 @@ const styles = StyleSheet.create({
   },
   levelText: {
     color: GameColors.accentGold,
-    fontSize: 13,
-    fontWeight: '800' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 1,
   },
   difficultyText: {
     color: GameColors.textMuted,
-    fontSize: 9,
-    fontWeight: '600' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     textTransform: 'uppercase' as const,
     letterSpacing: 0.5,
   },
@@ -219,8 +220,8 @@ const styles = StyleSheet.create({
   },
   bountyText: {
     color: GameColors.textPrimary,
-    fontSize: 13,
-    fontWeight: '700' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums'] as any,
   },
   bulletRow: {
@@ -258,14 +259,14 @@ const styles = StyleSheet.create({
   },
   thresholdScore: {
     color: GameColors.cashGreen,
-    fontSize: 12,
-    fontWeight: '700' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums'] as any,
   },
   thresholdTarget: {
     color: GameColors.textMuted,
-    fontSize: 10,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums'] as any,
   },
   thresholdTrack: {
@@ -308,8 +309,8 @@ const styles = StyleSheet.create({
     height: 16,
   },
   weaponBadgeName: {
-    fontSize: 10,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textSecondary,
     maxWidth: 100,
   },
@@ -325,8 +326,8 @@ const styles = StyleSheet.create({
   },
   runningScoreValue: {
     color: GameColors.cashGreen,
-    fontSize: 13,
-    fontWeight: '800' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums'] as any,
     letterSpacing: 0.5,
   },
@@ -371,14 +372,14 @@ const styles = StyleSheet.create({
   },
   targetKilledX: {
     color: GameColors.accentRed,
-    fontSize: 18,
-    fontWeight: '900' as const,
+    fontSize: 12,
+    fontFamily: PIXEL_FONT,
     lineHeight: 20,
   },
   targetPortraitName: {
     color: GameColors.textSecondary,
-    fontSize: 7,
-    fontWeight: '600' as const,
+    fontSize: 5,
+    fontFamily: PIXEL_FONT,
     maxWidth: 36,
     textAlign: 'center' as const,
   },

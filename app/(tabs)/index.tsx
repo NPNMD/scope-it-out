@@ -14,6 +14,7 @@ import ShopScreen from '@/components/screens/ShopScreen';
 import GameOverScreen from '@/components/screens/GameOverScreen';
 import SettingsScreen from '@/components/screens/SettingsScreen';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 import { ScopeState } from '@/engine/scopePhysics';
 
 let SkiaGameScreen: React.ComponentType<any> | null = null;
@@ -162,7 +163,8 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     color: GameColors.textSecondary,
-    fontSize: 16,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     paddingHorizontal: 20,
     textAlign: 'center',
   },
@@ -219,8 +221,8 @@ const timerStyles = StyleSheet.create({
   },
   text: {
     color: GameColors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700' as const,
+    fontSize: 12,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums'] as any,
   },
   textLow: {

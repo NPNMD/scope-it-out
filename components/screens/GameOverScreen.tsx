@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 import { useGameState } from '@/contexts/GameStateContext';
 import { getItemDefinition } from '@/engine/itemSystem';
 
@@ -98,8 +99,8 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   title: {
-    fontSize: 36,
-    fontWeight: '900' as const,
+    fontSize: 22,
+    fontFamily: PIXEL_FONT,
     color: GameColors.accentRed,
     letterSpacing: 4,
     marginTop: 12,
@@ -112,8 +113,8 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   subtitle: {
-    fontSize: 14,
-    fontWeight: '600' as const,
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     letterSpacing: 4,
   },
@@ -128,8 +129,8 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   panelHeader: {
-    fontSize: 12,
-    fontWeight: '700' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textSecondary,
     letterSpacing: 3,
     textAlign: 'center',
@@ -146,19 +147,19 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   statLabel: {
-    fontSize: 12,
-    fontWeight: '600' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     letterSpacing: 1,
   },
   statValue: {
-    fontSize: 20,
-    fontWeight: '800' as const,
+    fontSize: 12,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textPrimary,
   },
   itemsLabel: {
-    fontSize: 10,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textSecondary,
     letterSpacing: 2,
     marginBottom: 8,
@@ -178,8 +179,8 @@ const styles = StyleSheet.create({
   },
   itemName: {
     color: GameColors.accentGold,
-    fontSize: 11,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
   },
   actions: {
     width: '100%',
@@ -196,8 +197,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   primaryButtonText: {
-    fontSize: 16,
-    fontWeight: '800' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     color: GameColors.background,
     letterSpacing: 2,
   },
@@ -212,8 +213,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: '700' as const,
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textSecondary,
     letterSpacing: 2,
   },

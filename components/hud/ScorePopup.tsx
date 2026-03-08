@@ -10,6 +10,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
@@ -328,9 +329,9 @@ export default function ScorePopup({ baseCash, multiplier, visible, onComplete, 
 
   if (!visible) return null;
 
-  const chipFontSize = isQuick ? 32 : 44;
-  const multFontSize = isQuick ? 28 : 40;
-  const totalFontSize = isQuick ? 38 : 52;
+  const chipFontSize = isQuick ? 20 : 28;
+  const multFontSize = isQuick ? 18 : 26;
+  const totalFontSize = isQuick ? 24 : 32;
 
   return (
     <View style={styles.overlay} pointerEvents="none">
@@ -430,8 +431,8 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     color: LABEL_COLOR,
-    fontSize: 9,
-    fontWeight: '800' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 3,
     marginBottom: 2,
   },
@@ -441,18 +442,18 @@ const styles = StyleSheet.create({
   },
   chipDollar: {
     color: 'rgba(255, 255, 255, 0.4)',
-    fontWeight: '700' as const,
+    fontFamily: PIXEL_FONT,
     marginRight: 1,
   },
   chipValue: {
     color: BASE_COLOR,
-    fontWeight: '900' as const,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
     letterSpacing: 1,
   },
   multChipValue: {
     color: MULT_COLOR,
-    fontWeight: '900' as const,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
     letterSpacing: 1,
     textShadowColor: 'rgba(255, 68, 68, 0.6)',
@@ -471,8 +472,8 @@ const styles = StyleSheet.create({
   },
   operatorSymbol: {
     color: MULT_COLOR,
-    fontSize: 18,
-    fontWeight: '900' as const,
+    fontSize: 12,
+    fontFamily: PIXEL_FONT,
   },
   equalsRow: {
     flexDirection: 'row',
@@ -488,8 +489,8 @@ const styles = StyleSheet.create({
   },
   equalsSymbol: {
     color: 'rgba(255, 255, 255, 0.3)',
-    fontSize: 22,
-    fontWeight: '800' as const,
+    fontSize: 14,
+    fontFamily: PIXEL_FONT,
   },
   totalChip: {
     alignItems: 'center',
@@ -511,13 +512,13 @@ const styles = StyleSheet.create({
   },
   totalDollar: {
     color: TOTAL_COLOR,
-    fontWeight: '700' as const,
+    fontFamily: PIXEL_FONT,
     marginRight: 2,
     opacity: 0.7,
   },
   totalValue: {
     color: TOTAL_COLOR,
-    fontWeight: '900' as const,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
     letterSpacing: 1,
     textShadowColor: 'rgba(0, 255, 136, 0.5)',
@@ -536,15 +537,15 @@ const styles = StyleSheet.create({
   },
   runningTotalLabel: {
     color: GameColors.textMuted,
-    fontSize: 8,
-    fontWeight: '700' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
     marginBottom: 2,
   },
   runningTotalValue: {
     color: GameColors.accentGold,
-    fontSize: 16,
-    fontWeight: '800' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
   },
 });

@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 import { useGameState } from '@/contexts/GameStateContext';
 import ScorePopup from '@/components/hud/ScorePopup';
 
@@ -299,15 +300,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   outcomeText: {
-    fontSize: 20,
-    fontWeight: '800' as const,
+    fontSize: 12,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
     marginBottom: 4,
   },
   bountyLabel: {
     color: GameColors.textMuted,
-    fontSize: 12,
-    fontWeight: '600' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 1,
   },
   card: {
@@ -332,19 +333,19 @@ const styles = StyleSheet.create({
   },
   scoreLabel: {
     color: GameColors.textSecondary,
-    fontSize: 14,
-    fontWeight: '500' as const,
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
   },
   scoreValueWhite: {
     color: GameColors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
   },
   scoreValueRed: {
     color: '#FF4444',
-    fontSize: 16,
-    fontWeight: '800' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
   },
   divider: {
@@ -354,14 +355,14 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     color: GameColors.cashGreen,
-    fontSize: 14,
-    fontWeight: '700' as const,
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 1,
   },
   totalValue: {
     color: GameColors.cashGreen,
-    fontSize: 22,
-    fontWeight: '900' as const,
+    fontSize: 14,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
   },
   bonusSection: {
@@ -371,8 +372,8 @@ const styles = StyleSheet.create({
   },
   bonusHeader: {
     color: GameColors.accentGold,
-    fontSize: 10,
-    fontWeight: '700' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
     marginBottom: 8,
   },
@@ -384,8 +385,8 @@ const styles = StyleSheet.create({
   },
   bonusText: {
     color: GameColors.textSecondary,
-    fontSize: 12,
-    fontWeight: '500' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
   },
   progressSection: {
     padding: 16,
@@ -398,14 +399,14 @@ const styles = StyleSheet.create({
   },
   progressLabel: {
     color: GameColors.textMuted,
-    fontSize: 10,
-    fontWeight: '700' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
   },
   progressNumbers: {
     color: GameColors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
   },
   progressBarBg: {
@@ -434,14 +435,14 @@ const styles = StyleSheet.create({
   },
   progressPercent: {
     color: GameColors.textMuted,
-    fontSize: 11,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     fontVariant: ['tabular-nums' as const],
   },
   remainingText: {
     color: GameColors.textMuted,
-    fontSize: 11,
-    fontWeight: '500' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
   },
   thresholdBadge: {
     flexDirection: 'row',
@@ -454,8 +455,8 @@ const styles = StyleSheet.create({
   },
   thresholdBadgeText: {
     color: GameColors.background,
-    fontSize: 9,
-    fontWeight: '800' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 1,
   },
   celebrationBanner: {
@@ -466,8 +467,8 @@ const styles = StyleSheet.create({
   },
   celebrationText: {
     color: GameColors.accentGold,
-    fontSize: 20,
-    fontWeight: '900' as const,
+    fontSize: 12,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 3,
   },
   failBanner: {
@@ -478,8 +479,8 @@ const styles = StyleSheet.create({
   },
   failText: {
     color: GameColors.accentRed,
-    fontSize: 20,
-    fontWeight: '900' as const,
+    fontSize: 12,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 3,
   },
   buttonContainer: {
@@ -495,8 +496,8 @@ const styles = StyleSheet.create({
   },
   actionButtonText: {
     color: GameColors.background,
-    fontSize: 15,
-    fontWeight: '800' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 1,
   },
 });

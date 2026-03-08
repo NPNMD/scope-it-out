@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 import { useGameState } from '@/contexts/GameStateContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -296,22 +297,22 @@ const styles = StyleSheet.create({
   },
   titleGroup: {
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 16,
   },
   titleTop: {
-    fontSize: 56,
-    fontWeight: '900' as const,
+    fontFamily: PIXEL_FONT,
+    fontSize: 36,
     color: GameColors.textPrimary,
-    letterSpacing: 12,
+    letterSpacing: 8,
     textShadowColor: 'rgba(255, 34, 68, 0.4)',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 20,
   },
   titleBottom: {
-    fontSize: 56,
-    fontWeight: '900' as const,
+    fontFamily: PIXEL_FONT,
+    fontSize: 36,
     color: GameColors.accentRed,
-    letterSpacing: 12,
+    letterSpacing: 8,
     textShadowColor: 'rgba(255, 34, 68, 0.6)',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 30,
@@ -328,10 +329,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
   },
   subtitle: {
-    fontSize: 12,
-    fontWeight: '600' as const,
+    fontFamily: PIXEL_FONT,
+    fontSize: 7,
     color: GameColors.textMuted,
-    letterSpacing: 4,
+    letterSpacing: 3,
   },
   buttonGroup: {
     width: '100%',
@@ -351,10 +352,10 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.98 }],
   },
   primaryButtonText: {
-    fontSize: 16,
-    fontWeight: '800' as const,
+    fontFamily: PIXEL_FONT,
+    fontSize: 10,
     color: GameColors.background,
-    letterSpacing: 3,
+    letterSpacing: 2,
   },
   secondaryButton: {
     flexDirection: 'row',
@@ -370,10 +371,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: '600' as const,
+    fontFamily: PIXEL_FONT,
+    fontSize: 9,
     color: GameColors.textSecondary,
-    letterSpacing: 3,
+    letterSpacing: 2,
   },
   buttonIcon: {
     marginRight: 10,
@@ -384,7 +385,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   versionText: {
-    fontSize: 11,
+    fontFamily: PIXEL_FONT,
+    fontSize: 7,
     color: GameColors.textMuted,
     letterSpacing: 2,
   },

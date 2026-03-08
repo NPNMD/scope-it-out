@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, Platform, PanResponder, LayoutChange
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 import { useInput } from '@/contexts/InputContext';
 import { useGameState } from '@/contexts/GameStateContext';
 
@@ -199,8 +200,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700' as const,
+    fontFamily: PIXEL_FONT,
+    fontSize: 11,
     color: GameColors.textPrimary,
     letterSpacing: 3,
   },
@@ -222,13 +223,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   settingLabel: {
-    fontSize: 14,
-    fontWeight: '600' as const,
+    fontFamily: PIXEL_FONT,
+    fontSize: 9,
     color: GameColors.textPrimary,
     letterSpacing: 2,
   },
   settingDescription: {
-    fontSize: 13,
+    fontFamily: PIXEL_FONT,
+    fontSize: 8,
     color: GameColors.textSecondary,
     marginBottom: 20,
   },
@@ -241,9 +243,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sliderBound: {
-    fontSize: 12,
+    fontFamily: PIXEL_FONT,
+    fontSize: 7,
     color: GameColors.textMuted,
-    width: 28,
+    width: 32,
     textAlign: 'center',
   },
   valueRow: {
@@ -256,14 +259,14 @@ const styles = StyleSheet.create({
     borderTopColor: GameColors.uiPanelBorder,
   },
   valueText: {
-    fontSize: 24,
-    fontWeight: '700' as const,
+    fontFamily: PIXEL_FONT,
+    fontSize: 16,
     color: GameColors.accentGold,
   },
   valueLabel: {
-    fontSize: 14,
+    fontFamily: PIXEL_FONT,
+    fontSize: 9,
     color: GameColors.textSecondary,
-    fontWeight: '500' as const,
     letterSpacing: 1,
   },
 });

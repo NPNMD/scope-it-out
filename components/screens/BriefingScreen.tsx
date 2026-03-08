@@ -15,6 +15,7 @@ import {
   WEAPON_CLASS_COLORS,
 } from '@/engine/weaponSystem';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 
 export default function BriefingScreen() {
@@ -223,25 +224,26 @@ const styles = StyleSheet.create({
   },
   headerLabel: {
     color: GameColors.accentRed,
-    fontSize: 14,
-    fontWeight: '700' as const,
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 6,
   },
   bountyCount: {
     color: GameColors.textPrimary,
-    fontSize: 18,
-    fontWeight: '800' as const,
+    fontSize: 12,
+    fontFamily: PIXEL_FONT,
   },
   levelLabel: {
     color: GameColors.textSecondary,
-    fontSize: 12,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 3,
     marginBottom: 12,
   },
   targetCountLabel: {
     color: GameColors.accentRed,
-    fontSize: 16,
-    fontWeight: '800' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 3,
     marginBottom: 12,
   },
@@ -282,14 +284,15 @@ const styles = StyleSheet.create({
   },
   targetLabel: {
     color: GameColors.textSecondary,
-    fontSize: 10,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
     marginBottom: 2,
   },
   targetName: {
     color: GameColors.textPrimary,
-    fontSize: 22,
-    fontWeight: '700' as const,
+    fontSize: 14,
+    fontFamily: PIXEL_FONT,
   },
   detailsRow: {
     flexDirection: 'row',
@@ -310,13 +313,14 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     color: GameColors.textSecondary,
-    fontSize: 9,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
   },
   detailValue: {
     color: GameColors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
   },
   progressSection: {
     width: '100%',
@@ -331,12 +335,13 @@ const styles = StyleSheet.create({
   },
   progressLabel: {
     color: GameColors.textSecondary,
-    fontSize: 10,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
   },
   progressValues: {
-    fontSize: 13,
-    fontWeight: '700' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
   },
   progressTrack: {
     height: 6,
@@ -360,8 +365,8 @@ const styles = StyleSheet.create({
   },
   acceptText: {
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 3,
   },
   weaponRow: {
@@ -383,18 +388,18 @@ const styles = StyleSheet.create({
   },
   weaponName: {
     color: GameColors.textPrimary,
-    fontSize: 14,
-    fontWeight: '700' as const,
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
   },
   weaponClass: {
     color: GameColors.textMuted,
-    fontSize: 9,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
-    fontWeight: '600' as const,
   },
   weaponScoreMult: {
-    fontSize: 18,
-    fontWeight: '800' as const,
+    fontSize: 12,
+    fontFamily: PIXEL_FONT,
     color: '#FF4466',
   },
   loadoutStatsPanel: {
@@ -409,9 +414,9 @@ const styles = StyleSheet.create({
   },
   loadoutStatsTitle: {
     color: GameColors.textMuted,
-    fontSize: 9,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
-    fontWeight: '700' as const,
     marginBottom: 8,
     textAlign: 'center',
   },
@@ -432,13 +437,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.03)',
   },
   loadoutStatValue: {
-    fontSize: 12,
-    fontWeight: '800' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
   },
   loadoutStatLabel: {
-    fontSize: 9,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
-    fontWeight: '600' as const,
     maxWidth: 80,
   },
   consumableSection: {
@@ -448,7 +453,8 @@ const styles = StyleSheet.create({
   },
   consumableSectionLabel: {
     color: GameColors.textMuted,
-    fontSize: 9,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 2,
     marginBottom: 8,
     textAlign: 'center',
@@ -479,8 +485,8 @@ const styles = StyleSheet.create({
   },
   consumableCardName: {
     color: GameColors.textSecondary,
-    fontSize: 10,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     maxWidth: 70,
     textAlign: 'center',
   },
@@ -489,8 +495,8 @@ const styles = StyleSheet.create({
   },
   consumableActiveLabel: {
     color: '#44FF88',
-    fontSize: 8,
-    fontWeight: '800' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 1,
   },
 });

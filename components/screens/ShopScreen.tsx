@@ -21,6 +21,7 @@ import Animated, {
   FadeInUp,
 } from 'react-native-reanimated';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
 import { useGameState } from '@/contexts/GameStateContext';
 import {
@@ -559,8 +560,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '900' as const,
+    fontSize: 14,
+    fontFamily: PIXEL_FONT,
     color: GameColors.accentGold,
     letterSpacing: 3,
   },
@@ -576,8 +577,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0, 255, 136, 0.25)',
   },
   cashText: {
-    fontSize: 18,
-    fontWeight: '800' as const,
+    fontSize: 12,
+    fontFamily: PIXEL_FONT,
     color: GameColors.cashGreen,
     fontVariant: ['tabular-nums' as const],
   },
@@ -613,14 +614,14 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   cardCategoryText: {
-    fontSize: 9,
-    fontWeight: '800' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     color: '#000',
     letterSpacing: 1.5,
   },
   cardDurationTag: {
-    fontSize: 9,
-    fontWeight: '800' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     color: 'rgba(0,0,0,0.6)',
     letterSpacing: 1,
   },
@@ -644,14 +645,15 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   cardName: {
-    fontSize: 13,
-    fontWeight: '700' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textPrimary,
     textAlign: 'center',
     marginBottom: 4,
   },
   cardDesc: {
-    fontSize: 10,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textSecondary,
     textAlign: 'center',
     lineHeight: 14,
@@ -675,12 +677,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.04)',
   },
   statTagValue: {
-    fontSize: 11,
-    fontWeight: '800' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
   },
   statTagLabel: {
-    fontSize: 8,
-    fontWeight: '600' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     opacity: 0.7,
     letterSpacing: 0.5,
   },
@@ -698,16 +700,16 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
   buyButtonText: {
-    fontSize: 13,
-    fontWeight: '800' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     color: '#000',
   },
   buyButtonTextDisabled: {
     color: GameColors.textMuted,
   },
   slotFullText: {
-    fontSize: 9,
-    fontWeight: '700' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     color: GameColors.accentRed,
     textAlign: 'center',
     marginBottom: 6,
@@ -733,8 +735,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.03)',
   },
   rerollText: {
-    fontSize: 12,
-    fontWeight: '700' as const,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     color: GameColors.accentGold,
     letterSpacing: 1,
   },
@@ -745,8 +747,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sectionLabel: {
-    fontSize: 10,
-    fontWeight: '700' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     letterSpacing: 2,
     marginBottom: 10,
@@ -771,23 +773,24 @@ const styles = StyleSheet.create({
     height: 18,
   },
   ownedBadgeName: {
-    fontSize: 11,
-    fontWeight: '600' as const,
+    fontSize: 7,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textSecondary,
     maxWidth: 80,
   },
   ownedBadgeStat: {
-    fontSize: 9,
-    fontWeight: '700' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     marginTop: 1,
   },
   emptyText: {
-    fontSize: 12,
+    fontSize: 8,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
-    fontStyle: 'italic',
   },
   sellHint: {
-    fontSize: 9,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     marginTop: 10,
     textAlign: 'center',
@@ -810,8 +813,8 @@ const styles = StyleSheet.create({
     minWidth: 200,
   },
   continueText: {
-    fontSize: 16,
-    fontWeight: '800' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     color: GameColors.background,
     letterSpacing: 2,
   },
@@ -822,8 +825,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   weaponSectionTitle: {
-    fontSize: 14,
-    fontWeight: '800' as const,
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
     color: GameColors.accentRed,
     letterSpacing: 3,
   },
@@ -843,14 +846,14 @@ const styles = StyleSheet.create({
     height: 28,
   },
   currentWeaponLabel: {
-    fontSize: 8,
-    fontWeight: '700' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     letterSpacing: 2,
   },
   currentWeaponName: {
-    fontSize: 14,
-    fontWeight: '700' as const,
+    fontSize: 9,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textPrimary,
   },
   weaponCardOuter: {
@@ -884,13 +887,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   weaponStatLabel: {
-    fontSize: 9,
-    fontWeight: '600' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
     letterSpacing: 0.5,
   },
   weaponStatValue: {
-    fontSize: 9,
-    fontWeight: '700' as const,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
   },
 });

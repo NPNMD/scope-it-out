@@ -39,6 +39,7 @@ import { SplatDecal, ScreenShake, processHitEffect, updateScreenShake, updateSpl
 import { useInput } from '@/contexts/InputContext';
 import { useGameState } from '@/contexts/GameStateContext';
 import { GameColors } from '@/constants/colors';
+import { PIXEL_FONT } from '@/constants/fonts';
 import { EnvironmentRenderer } from './EnvironmentRenderer';
 import { NpcLayer } from './NpcLayer';
 import { ScopeVignette, ScopeCrosshair, getScopeRadius, getScopeMagnification } from './ScopeOverlay';
@@ -710,22 +711,22 @@ const styles = StyleSheet.create({
   },
   countdownLoading: {
     color: GameColors.textMuted,
-    fontSize: 16,
-    fontWeight: '700' as const,
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 4,
   },
   countdownText: {
     color: '#FFFFFF',
-    fontSize: 64,
-    fontWeight: '900' as const,
+    fontSize: 40,
+    fontFamily: PIXEL_FONT,
     textShadowColor: 'rgba(255, 68, 68, 0.8)',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 20,
   },
   countdownGo: {
     color: GameColors.cashGreen,
-    fontSize: 56,
-    fontWeight: '900' as const,
+    fontSize: 34,
+    fontFamily: PIXEL_FONT,
     letterSpacing: 8,
     textShadowColor: 'rgba(0, 255, 136, 0.8)',
     textShadowOffset: { width: 0, height: 0 },
