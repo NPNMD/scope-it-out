@@ -110,6 +110,46 @@ export function GameCanvas() {
     useImage(targetAssets[7], onImgError),
     useImage(targetAssets[8], onImgError),
     useImage(targetAssets[9], onImgError),
+    useImage(targetAssets[10], onImgError),
+    useImage(targetAssets[11], onImgError),
+    useImage(targetAssets[12], onImgError),
+    useImage(targetAssets[13], onImgError),
+    useImage(targetAssets[14], onImgError),
+    useImage(targetAssets[15], onImgError),
+    useImage(targetAssets[16], onImgError),
+    useImage(targetAssets[17], onImgError),
+    useImage(targetAssets[18], onImgError),
+    useImage(targetAssets[19], onImgError),
+    useImage(targetAssets[20], onImgError),
+    useImage(targetAssets[21], onImgError),
+    useImage(targetAssets[22], onImgError),
+    useImage(targetAssets[23], onImgError),
+    useImage(targetAssets[24], onImgError),
+    useImage(targetAssets[25], onImgError),
+    useImage(targetAssets[26], onImgError),
+    useImage(targetAssets[27], onImgError),
+    useImage(targetAssets[28], onImgError),
+    useImage(targetAssets[29], onImgError),
+    useImage(targetAssets[30], onImgError),
+    useImage(targetAssets[31], onImgError),
+    useImage(targetAssets[32], onImgError),
+    useImage(targetAssets[33], onImgError),
+    useImage(targetAssets[34], onImgError),
+    useImage(targetAssets[35], onImgError),
+    useImage(targetAssets[36], onImgError),
+    useImage(targetAssets[37], onImgError),
+    useImage(targetAssets[38], onImgError),
+    useImage(targetAssets[39], onImgError),
+    useImage(targetAssets[40], onImgError),
+    useImage(targetAssets[41], onImgError),
+    useImage(targetAssets[42], onImgError),
+    useImage(targetAssets[43], onImgError),
+    useImage(targetAssets[44], onImgError),
+    useImage(targetAssets[45], onImgError),
+    useImage(targetAssets[46], onImgError),
+    useImage(targetAssets[47], onImgError),
+    useImage(targetAssets[48], onImgError),
+    useImage(targetAssets[49], onImgError),
   ];
 
   const cityBackground = useImage(getEnvAsset('city-background')!, onImgError);
@@ -169,6 +209,7 @@ export function GameCanvas() {
   const [countdownNumber, setCountdownNumber] = useState(3);
   const countdownActiveRef = useRef(false);
   const sceneReadyRef = useRef(false);
+  const loadingFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const countdownScale = useSharedValue(1);
   const countdownOpacity = useSharedValue(1);
@@ -234,27 +275,37 @@ export function GameCanvas() {
     sceneReadyRef.current = false;
     setCountdownPhase('loading');
     setCountdownNumber(3);
+
+    if (loadingFallbackRef.current) clearTimeout(loadingFallbackRef.current);
+    loadingFallbackRef.current = setTimeout(() => {
+      loadingFallbackRef.current = null;
+      sceneReadyRef.current = true;
+      setCountdownPhase(prev => prev === 'loading' ? 'countdown' : prev);
+      setCountdownNumber(3);
+    }, 3000);
   }, [bountyKey]);
 
   useEffect(() => {
     if (countdownPhase !== 'loading') return;
+    if (!allImagesLoaded) return;
 
-    if (!allImagesLoaded) {
-      const fallbackTimer = setTimeout(() => {
-        if (countdownPhase === 'loading') {
-          sceneReadyRef.current = true;
-          setCountdownPhase('countdown');
-          setCountdownNumber(3);
-        }
-      }, 3000);
-      return () => clearTimeout(fallbackTimer);
+    if (loadingFallbackRef.current) {
+      clearTimeout(loadingFallbackRef.current);
+      loadingFallbackRef.current = null;
     }
 
     sceneReadyRef.current = true;
     setCountdownPhase('countdown');
     setCountdownNumber(3);
+  }, [countdownPhase, allImagesLoaded]);
 
-    const timers: ReturnType<typeof setTimeout>[] = [];
+  const countdownTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    if (countdownPhase !== 'countdown') return;
+
+    countdownTimersRef.current.forEach(t => clearTimeout(t));
+    countdownTimersRef.current = [];
 
     const animateNumber = (scale: number, damping: number, stiffness: number, fadeDelay: number) => {
       countdownScale.value = scale;
@@ -265,30 +316,26 @@ export function GameCanvas() {
 
     animateNumber(2, 8, 300, 600);
 
-    timers.push(setTimeout(() => {
+    countdownTimersRef.current.push(setTimeout(() => {
       setCountdownNumber(2);
       animateNumber(2, 8, 300, 600);
     }, 900));
 
-    timers.push(setTimeout(() => {
+    countdownTimersRef.current.push(setTimeout(() => {
       setCountdownNumber(1);
       animateNumber(2, 8, 300, 600);
     }, 1800));
 
-    timers.push(setTimeout(() => {
+    countdownTimersRef.current.push(setTimeout(() => {
       setCountdownPhase('go');
       animateNumber(3, 6, 250, 400);
     }, 2700));
 
-    timers.push(setTimeout(() => {
+    countdownTimersRef.current.push(setTimeout(() => {
       countdownActiveRef.current = false;
       setCountdownPhase('done');
     }, 3300));
-
-    return () => {
-      timers.forEach(t => clearTimeout(t));
-    };
-  }, [countdownPhase, allImagesLoaded]);
+  }, [countdownPhase === 'countdown']);
 
   const countdownAnimStyle = useAnimatedStyle(() => ({
     opacity: countdownOpacity.value,
