@@ -629,12 +629,18 @@ function ModCard({
   }, [isDisabled, onBuy, scale]);
 
   const effectDesc = [];
+  if (mod.effect.xMult) effectDesc.push(`x${mod.effect.xMult} MULT`);
   if (mod.effect.flatMult) effectDesc.push(`+${mod.effect.flatMult}x MULT`);
   if (mod.effect.conditionalMult) effectDesc.push(`+${mod.effect.conditionalMult.value}x ${mod.effect.conditionalMult.condition}`);
   if (mod.effect.noCollateralDouble) effectDesc.push('2x No Collateral');
   if (mod.effect.swayReduction) effectDesc.push(`-${Math.round(mod.effect.swayReduction * 100)}% sway`);
+  if (mod.effect.swayIncrease) effectDesc.push(`+${Math.round(mod.effect.swayIncrease * 100)}% sway`);
   if (mod.effect.maxZoomBonus) effectDesc.push(`+${mod.effect.maxZoomBonus} zoom`);
   if (mod.effect.targetHighlight) effectDesc.push(`${mod.effect.targetHighlight}s highlight`);
+  if (mod.effect.levelScaling) effectDesc.push(`+${mod.effect.levelScaling}x/lvl`);
+  if (mod.effect.modSynergy) effectDesc.push(`+${mod.effect.modSynergy}x/mod`);
+  if (mod.effect.crowdScaling) effectDesc.push(`+${mod.effect.crowdScaling}x/crowd%`);
+  if (mod.effect.baseCashBonus) effectDesc.push(`+$${mod.effect.baseCashBonus}`);
 
   return (
     <Animated.View entering={FadeInDown.delay(100 + index * 80).duration(400)} style={styles.cardOuter}>
@@ -761,6 +767,7 @@ export default function ShopScreen() {
     equippedWeaponId,
     equippedMods,
     intelLevels,
+    modSlotsBonus,
     buyItem,
     sellItem,
     buyWeapon,
@@ -945,7 +952,7 @@ export default function ShopScreen() {
             <View style={styles.weaponSectionHeader}>
               <MaterialCommunityIcons name="wrench" size={18} color={CARD_TYPE_COLORS.weaponMod} />
               <Text style={[styles.weaponSectionTitle, { color: CARD_TYPE_COLORS.weaponMod }]}>
-                ARMORY ({equippedMods.length}/{MAX_WEAPON_MOD_SLOTS})
+                ARMORY ({equippedMods.length}/{MAX_WEAPON_MOD_SLOTS + modSlotsBonus})
               </Text>
             </View>
 
@@ -976,7 +983,7 @@ export default function ShopScreen() {
                   key={mod.id}
                   mod={mod}
                   canAfford={runCash >= mod.cost}
-                  canEquip={equippedMods.length < MAX_WEAPON_MOD_SLOTS}
+                  canEquip={equippedMods.length < MAX_WEAPON_MOD_SLOTS + modSlotsBonus}
                   onBuy={() => handleBuyMod(mod)}
                   index={idx}
                 />

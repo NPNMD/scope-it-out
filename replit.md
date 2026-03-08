@@ -48,7 +48,7 @@
 - `engine/locationManager.ts` — 8 themed location layouts (Downtown, Old Quarter, Embassy Row, Market District, Financial Center, Waterfront, Transit Hub, Industrial Zone)
 - `engine/scoreCalculator.ts` — Balatro-style scoring: base cash × multiplier with item effects, weapon mod effects, intel level upgrades, contract modifiers, dossier power, and `calculateScoringPower()` for passive mult/estimated score previews
 - `engine/itemSystem.ts` — Item catalog (23 items), categories, effects, inventory management, shop generation
-- `engine/cardSystem.ts` — Card system with 4 types: Weapon Mods (8), Intel Cards (5), Contract Modifiers (6), Dossiers (5). Catalogs, helpers, shop offering generators, rarity/type colors.
+- `engine/cardSystem.ts` — Card system with 4 types: Weapon Mods (30), Intel Cards (15), Contract Modifiers (15), Dossiers (15). 75 total cards. Supports xMult (multiplicative), levelScaling, modSynergy, crowdScaling effects. MAX_WEAPON_MOD_SLOTS=5 + dynamic bonus.
 - `engine/weaponSystem.ts` — Weapon catalog (10 weapons), stats, shop generation, upgrade comparison
 - `engine/gameLoop.ts` — 60fps requestAnimationFrame loop
 - `engine/camera.ts` — 480x270 internal resolution, scaling/letterboxing, world<->screen transforms

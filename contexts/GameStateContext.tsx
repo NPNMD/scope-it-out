@@ -116,6 +116,11 @@ interface GameState {
   intelLevels: Record<string, number>;
   activeContracts: string[];
   dossierFlatMult: number;
+  dossierXMult: number;
+  safeHouseCashPerBounty: number;
+  assassinCreedMult: number;
+  overwatchHighlight: number;
+  modSlotsBonus: number;
   deepCoverBounties: number;
   thresholdReduction: number;
   discoveredCards: string[];
@@ -193,6 +198,11 @@ function createInitialState(): GameState {
     intelLevels: {},
     activeContracts: [],
     dossierFlatMult: 0,
+    dossierXMult: 1,
+    safeHouseCashPerBounty: 0,
+    assassinCreedMult: 0,
+    overwatchHighlight: 0,
+    modSlotsBonus: 0,
     deepCoverBounties: 0,
     thresholdReduction: 0,
     discoveredCards: [],
@@ -275,8 +285,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       civiliansKilled: 0,
       targetsKilledInBounty: 0,
       killedTargetIndices: [],
-      timeRemaining: prev.levelConfig?.timeLimit ?? 90,
-      bulletsRemaining: (prev.levelConfig?.bulletsPerBounty ?? 3) + getTotalExtraBullets(prev.ownedItems) + getWeaponStats(prev.equippedWeaponId).bulletBonus,
+      timeRemaining: prev.activeContracts.includes('contract-adrenaline')
+        ? 20
+        : prev.activeContracts.includes('contract-time-pressure')
+          ? Math.floor((prev.levelConfig?.timeLimit ?? 90) / 2)
+          : (prev.levelConfig?.timeLimit ?? 90),
+      bulletsRemaining: (prev.levelConfig?.bulletsPerBounty ?? 3) + getTotalExtraBullets(prev.ownedItems) + getWeaponStats(prev.equippedWeaponId).bulletBonus
+        + (prev.activeContracts.includes('contract-bullet-frenzy') ? 3 : 0)
+        + (prev.activeContracts.includes('contract-one-chamber') ? -(prev.levelConfig?.bulletsPerBounty ?? 3) + 1 : 0),
     }));
   }, []);
 
@@ -319,6 +335,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         timeLimit: prev.levelConfig.timeLimit,
         crowdDensity: prev.levelConfig.crowdDensity,
         consecutiveKills: prev.consecutiveKills + 1,
+        targetsKilled: prev.targetsKilledInBounty || 1,
+        bulletsRemaining: prev.bulletsRemaining,
       };
 
       const scoreBreakdown = calculateBountyScore(
@@ -329,7 +347,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         prev.equippedMods,
         prev.intelLevels,
         prev.activeContracts,
-        prev.dossierFlatMult
+        prev.dossierFlatMult,
+        prev.currentLevel,
+        prev.dossierXMult,
+        prev.safeHouseCashPerBounty,
+        prev.assassinCreedMult
       );
 
       const newLevelScore = prev.levelScore + scoreBreakdown.bountyScore;
@@ -475,10 +497,10 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const discoverCard = useCallback((cardId: string, prev: GameState): string[] => {
+  function discoverCard(cardId: string, prev: GameState): string[] {
     if (prev.discoveredCards.includes(cardId)) return prev.discoveredCards;
     return [...prev.discoveredCards, cardId];
-  }, []);
+  }
 
   const buyItem = useCallback((itemDef: ItemDefinition): boolean => {
     let success = false;
@@ -502,7 +524,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       };
     });
     return success;
-  }, [discoverCard]);
+  }, []);
 
   const sellItem = useCallback((definitionId: string) => {
     setState(prev => {
@@ -534,7 +556,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       };
     });
     return success;
-  }, [discoverCard]);
+  }, []);
 
   const useConsumable = useCallback((definitionId: string) => {
     setState(prev => {
@@ -553,7 +575,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     let success = false;
     setState(prev => {
       if (prev.runCash < mod.cost) return prev;
-      if (prev.equippedMods.length >= MAX_WEAPON_MOD_SLOTS) return prev;
+      if (prev.equippedMods.length >= MAX_WEAPON_MOD_SLOTS + prev.modSlotsBonus) return prev;
       if (prev.equippedMods.includes(mod.id)) return prev;
       success = true;
       return {
@@ -564,7 +586,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       };
     });
     return success;
-  }, [discoverCard]);
+  }, []);
 
   const sellWeaponMod = useCallback((modId: string) => {
     setState(prev => {
@@ -597,7 +619,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       };
     });
     return success;
-  }, [discoverCard]);
+  }, []);
 
   const buyContractModifier = useCallback((contract: ContractModifierDefinition): boolean => {
     let success = false;
@@ -612,7 +634,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       };
     });
     return success;
-  }, [discoverCard]);
+  }, []);
 
   const buyDossier = useCallback((dossier: DossierDefinition): boolean => {
     let success = false;
@@ -625,9 +647,10 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         discoveredCards: discoverCard(dossier.id, prev),
       };
 
+      const maxSlots = MAX_WEAPON_MOD_SLOTS + prev.modSlotsBonus;
       switch (dossier.effectType) {
         case 'doubleAgent': {
-          if (prev.equippedMods.length > 0 && prev.equippedMods.length < MAX_WEAPON_MOD_SLOTS) {
+          if (prev.equippedMods.length > 0 && prev.equippedMods.length < maxSlots) {
             const randomMod = prev.equippedMods[Math.floor(Math.random() * prev.equippedMods.length)];
             newState.equippedMods = [...prev.equippedMods, randomMod];
           }
@@ -662,12 +685,72 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           newState.thresholdReduction = prev.thresholdReduction + 0.3;
           break;
         }
+        case 'weaponMaster': {
+          newState.modSlotsBonus = prev.modSlotsBonus + 1;
+          break;
+        }
+        case 'armsDealer': {
+          newState.runCash = newState.runCash + 2000;
+          break;
+        }
+        case 'assassinCreed': {
+          newState.assassinCreedMult = prev.assassinCreedMult + 0.5;
+          break;
+        }
+        case 'lastResort': {
+          newState.runCash = Math.floor(newState.runCash * 0.5);
+          newState.dossierXMult = prev.dossierXMult * 1.5;
+          break;
+        }
+        case 'masterPlan': {
+          newState.thresholdReduction = prev.thresholdReduction + 0.5;
+          break;
+        }
+        case 'cleanSlate': {
+          newState.thresholdReduction = 0;
+          newState.runCash = newState.runCash + 1000;
+          break;
+        }
+        case 'overwatchDossier': {
+          newState.overwatchHighlight = prev.overwatchHighlight + 3;
+          break;
+        }
+        case 'doubleTap': {
+          if (prev.equippedMods.length > 0) {
+            let bestMod = prev.equippedMods[0];
+            let bestValue = 0;
+            for (const modId of prev.equippedMods) {
+              const mod = getModDefinition(modId);
+              if (!mod) continue;
+              const val = (mod.effect.flatMult ?? 0) + (mod.effect.xMult ? mod.effect.xMult - 1 : 0);
+              if (val > bestValue) { bestValue = val; bestMod = modId; }
+            }
+            if (prev.equippedMods.length < maxSlots) {
+              newState.equippedMods = [...prev.equippedMods, bestMod];
+            } else {
+              newState.dossierFlatMult = prev.dossierFlatMult + bestValue;
+            }
+          }
+          break;
+        }
+        case 'safeHouse': {
+          newState.safeHouseCashPerBounty = prev.safeHouseCashPerBounty + 300;
+          break;
+        }
+        case 'extraction': {
+          if (prev.levelConfig) {
+            const autoScore = prev.levelConfig.baseCashPerBounty * 2;
+            newState.runCash = newState.runCash + autoScore;
+            newState.totalRunScore = prev.totalRunScore + autoScore;
+          }
+          break;
+        }
       }
 
       return success ? newState : prev;
     });
     return success;
-  }, [discoverCard]);
+  }, []);
 
   const exitShop = useCallback(() => {
     setState(prev => {
