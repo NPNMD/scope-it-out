@@ -98,7 +98,7 @@ function TargetPortraitRow({ targetIndices, killedTargetIndices }: { targetIndic
           <View key={`${tIdx}-${i}`} style={[styles.targetPortrait, isKilled && styles.targetPortraitKilled]}>
             {portrait ? (
               <View style={styles.targetPortraitClip}>
-                <Image source={portrait as any} style={styles.targetPortraitImage} />
+                <Image source={portrait as any} style={styles.targetPortraitImage} resizeMode="contain" />
               </View>
             ) : (
               <View style={styles.targetPortraitClip}>
@@ -353,8 +353,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   targetPortraitImage: {
-    width: 140,
-    height: 112,
+    width: 28,
+    height: 28,
     marginLeft: 0,
     marginTop: 0,
   },

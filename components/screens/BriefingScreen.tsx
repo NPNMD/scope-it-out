@@ -90,7 +90,7 @@ export default function BriefingScreen() {
                   <Image
                     source={tPortrait as any}
                     style={styles.portrait}
-                    resizeMode="cover"
+                    resizeMode="contain"
                   />
                 </View>
               )}
@@ -274,8 +274,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   portrait: {
-    width: 300,
-    height: 240,
+    width: 60,
+    height: 60,
   },
   infoSection: {
     flex: 1,

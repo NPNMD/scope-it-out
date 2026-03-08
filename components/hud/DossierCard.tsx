@@ -18,9 +18,7 @@ interface DossierCardProps {
 }
 
 const THUMBNAIL_SIZE = 56;
-const SPRITE_SIZE = 96;
-const SHEET_COLS = 5;
-const SHEET_ROWS = 4;
+const PORTRAIT_SIZE = 140;
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
 export default function DossierCard({ targetIndex }: DossierCardProps) {
@@ -43,10 +41,10 @@ export default function DossierCard({ targetIndex }: DossierCardProps) {
           <Image
             source={imageSource as any}
             style={{
-              width: THUMBNAIL_SIZE * SHEET_COLS,
-              height: THUMBNAIL_SIZE * SHEET_ROWS,
+              width: THUMBNAIL_SIZE,
+              height: THUMBNAIL_SIZE,
             }}
-            resizeMode="stretch"
+            resizeMode="contain"
           />
         </View>
         <View style={styles.thumbnailBorder} />
@@ -74,10 +72,10 @@ export default function DossierCard({ targetIndex }: DossierCardProps) {
                   <Image
                     source={imageSource as any}
                     style={{
-                      width: 140 * SHEET_COLS,
-                      height: 140 * SHEET_ROWS,
+                      width: PORTRAIT_SIZE,
+                      height: PORTRAIT_SIZE,
                     }}
-                    resizeMode="stretch"
+                    resizeMode="contain"
                   />
                 </View>
                 <View style={styles.portraitFrame} />
