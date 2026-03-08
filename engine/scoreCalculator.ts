@@ -4,6 +4,11 @@ import {
   getOwnedConsumables,
   getItemDefinition,
 } from './itemSystem';
+import {
+  getModDefinition,
+  getPerformanceBonusWithIntel,
+  getContractDefinition,
+} from './cardSystem';
 
 export interface BountyPerformance {
   targetKilled: boolean;
@@ -31,11 +36,16 @@ export function calculateBountyScore(
   baseCash: number,
   performance: BountyPerformance,
   ownedItems: OwnedItem[],
-  activeConsumableIds: string[]
+  activeConsumableIds: string[],
+  equippedMods: string[] = [],
+  intelLevels: Record<string, number> = {},
+  activeContracts: string[] = [],
+  dossierFlatMult: number = 0
 ): ScoreBreakdown {
   const bonuses: string[] = [];
 
   if (!performance.targetKilled) {
+    const hasDoubleNothing = activeContracts.includes('contract-double-nothing');
     return {
       baseCash,
       adjustedBaseCash: 0,
@@ -45,7 +55,7 @@ export function calculateBountyScore(
       consumableMult: 0,
       totalMult: 0,
       bountyScore: 0,
-      bonuses: ['Target escaped'],
+      bonuses: [hasDoubleNothing ? 'Double or Nothing: LOST' : 'Target escaped'],
     };
   }
 
@@ -53,6 +63,12 @@ export function calculateBountyScore(
 
   let adjustedBaseCash = baseCash;
   let flatCashBonus = 0;
+
+  const hasHighValue = activeContracts.includes('contract-high-value');
+  if (hasHighValue) {
+    adjustedBaseCash *= 2;
+    bonuses.push('High Value Target: 2x base');
+  }
 
   for (const item of permanentItems) {
     if (item.effect.baseCashMult) {
@@ -68,14 +84,16 @@ export function calculateBountyScore(
   let performanceMult = 0;
 
   const isCleanKill = performance.shotsFired === 1;
+  const cleanKillBonus = getPerformanceBonusWithIntel('cleanKill', intelLevels);
   if (isCleanKill) {
-    performanceMult += 0.5;
-    bonuses.push('Clean Kill: +0.5x');
+    performanceMult += cleanKillBonus;
+    bonuses.push(`Clean Kill: +${cleanKillBonus.toFixed(1)}x`);
   }
 
   const timeRatio = performance.timeElapsed / performance.timeLimit;
+  const speedBonus = getPerformanceBonusWithIntel('speed', intelLevels);
   if (timeRatio < 0.3) {
-    let speedValue = 0.3;
+    let speedValue = speedBonus;
     const speedDemonItem = permanentItems.find((i) => i.effect.speedBonusMult !== undefined);
     if (speedDemonItem) {
       speedValue *= 1 + (speedDemonItem.effect.speedBonusMult ?? 0);
@@ -85,14 +103,35 @@ export function calculateBountyScore(
     bonuses.push(`Speed Bonus: +${speedValue.toFixed(1)}x`);
   }
 
-  if (performance.civiliansKilled === 0) {
-    performanceMult += 0.2;
-    bonuses.push('No Collateral: +0.2x');
+  const noCollateralBonus = getPerformanceBonusWithIntel('noCollateral', intelLevels);
+  const hasGhostProtocol = activeContracts.includes('contract-ghost-protocol');
+  if (performance.civiliansKilled === 0 || hasGhostProtocol) {
+    let collateralValue = noCollateralBonus;
+    const hasSuppressor = equippedMods.some(m => {
+      const mod = getModDefinition(m);
+      return mod?.effect.noCollateralDouble;
+    });
+    if (hasSuppressor) {
+      collateralValue *= 2;
+      bonuses.push('Suppressor: no collateral doubled');
+    }
+    performanceMult += collateralValue;
+    bonuses.push(`No Collateral: +${collateralValue.toFixed(1)}x`);
+    if (hasGhostProtocol && performance.civiliansKilled > 0) {
+      bonuses.push('Ghost Protocol: collateral ignored');
+    }
   }
 
+  const efficiencyBonus = getPerformanceBonusWithIntel('efficiency', intelLevels);
   if (performance.shotsFired <= 2) {
-    performanceMult += 0.2;
-    bonuses.push('Efficiency: +0.2x');
+    performanceMult += efficiencyBonus;
+    bonuses.push(`Efficiency: +${efficiencyBonus.toFixed(1)}x`);
+  }
+
+  const hasTimePressure = activeContracts.includes('contract-time-pressure');
+  if (hasTimePressure) {
+    performanceMult += 1.5;
+    bonuses.push('Time Pressure: +1.5x');
   }
 
   let itemMult = 0;
@@ -133,7 +172,8 @@ export function calculateBountyScore(
         }
         case 'streak':
           if (performance.consecutiveKills > 0) {
-            const streakMult = performance.consecutiveKills * value;
+            const streakBonus = getPerformanceBonusWithIntel('streak', intelLevels);
+            const streakMult = performance.consecutiveKills * streakBonus;
             itemMult += streakMult;
             bonuses.push(`${item.name}: +${streakMult.toFixed(1)}x (${performance.consecutiveKills} streak)`);
           }
@@ -142,6 +182,48 @@ export function calculateBountyScore(
           break;
       }
     }
+  }
+
+  let modMult = 0;
+  for (const modId of equippedMods) {
+    const mod = getModDefinition(modId);
+    if (!mod) continue;
+
+    if (mod.effect.flatMult) {
+      modMult += mod.effect.flatMult;
+      bonuses.push(`${mod.name}: +${mod.effect.flatMult}x`);
+    }
+
+    if (mod.effect.conditionalMult) {
+      const { condition, value } = mod.effect.conditionalMult;
+      switch (condition) {
+        case 'cleanKill':
+          if (isCleanKill) {
+            modMult += value;
+            bonuses.push(`${mod.name}: +${value}x (clean kill)`);
+          }
+          break;
+        case 'speedKill':
+          if (performance.timeElapsed < 20) {
+            modMult += value;
+            bonuses.push(`${mod.name}: +${value}x (speed kill)`);
+          }
+          break;
+        case 'efficiency':
+          if (performance.shotsFired <= 2) {
+            modMult += value;
+            bonuses.push(`${mod.name}: +${value}x (efficiency)`);
+          }
+          break;
+        case 'noCollateral':
+          break;
+      }
+    }
+  }
+
+  if (dossierFlatMult > 0) {
+    modMult += dossierFlatMult;
+    bonuses.push(`Dossier Power: +${dossierFlatMult.toFixed(1)}x`);
   }
 
   let consumableMult = 0;
@@ -153,15 +235,21 @@ export function calculateBountyScore(
     }
   }
 
-  const totalMult = 1 + performanceMult + itemMult + consumableMult;
-  const bountyScore = Math.floor((adjustedBaseCash + flatCashBonus) * totalMult);
+  const totalMult = 1 + performanceMult + itemMult + modMult + consumableMult;
+  let bountyScore = Math.floor((adjustedBaseCash + flatCashBonus) * totalMult);
+
+  const hasDoubleNothing = activeContracts.includes('contract-double-nothing');
+  if (hasDoubleNothing) {
+    bountyScore *= 2;
+    bonuses.push('Double or Nothing: 2x reward!');
+  }
 
   return {
     baseCash,
     adjustedBaseCash,
     flatCashBonus,
     performanceMult,
-    itemMult,
+    itemMult: itemMult + modMult,
     consumableMult,
     totalMult,
     bountyScore,

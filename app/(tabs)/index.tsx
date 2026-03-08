@@ -12,6 +12,7 @@ import BountyResultScreen from '@/components/screens/BountyResultScreen';
 import ShopScreen from '@/components/screens/ShopScreen';
 import GameOverScreen from '@/components/screens/GameOverScreen';
 import SettingsScreen from '@/components/screens/SettingsScreen';
+import GlossaryScreen from '@/components/screens/GlossaryScreen';
 import { GameColors } from '@/constants/colors';
 import { PIXEL_FONT } from '@/constants/fonts';
 import { ScopeState } from '@/engine/scopePhysics';
@@ -141,6 +142,8 @@ export default function GameScreen() {
       return <GameOverScreen />;
     case 'settings':
       return <SettingsScreen />;
+    case 'glossary':
+      return <GlossaryScreen />;
     default:
       return <TitleScreen />;
   }

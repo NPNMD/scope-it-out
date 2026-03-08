@@ -1,3 +1,30 @@
+export const CARD_ICON_MAP: Record<string, any> = {
+  'mod-red-dot': require('@/assets/game/ui/cards/mod-red-dot.png'),
+  'mod-suppressor': require('@/assets/game/ui/cards/mod-suppressor.png'),
+  'mod-extended-barrel': require('@/assets/game/ui/cards/mod-extended-barrel.png'),
+  'mod-hair-trigger': require('@/assets/game/ui/cards/mod-hair-trigger.png'),
+  'mod-foregrip': require('@/assets/game/ui/cards/mod-foregrip.png'),
+  'mod-match-ammo': require('@/assets/game/ui/cards/mod-match-ammo.png'),
+  'mod-thermal-scope': require('@/assets/game/ui/cards/mod-thermal-scope.png'),
+  'mod-compensator': require('@/assets/game/ui/cards/mod-compensator.png'),
+  'intel-clean-kill': require('@/assets/game/ui/cards/intel-clean-kill.png'),
+  'intel-speed': require('@/assets/game/ui/cards/intel-speed.png'),
+  'intel-collateral': require('@/assets/game/ui/cards/intel-collateral.png'),
+  'intel-efficiency': require('@/assets/game/ui/cards/intel-efficiency.png'),
+  'intel-streak': require('@/assets/game/ui/cards/intel-streak.png'),
+  'contract-high-value': require('@/assets/game/ui/cards/contract-high-value.png'),
+  'contract-time-pressure': require('@/assets/game/ui/cards/contract-time-pressure.png'),
+  'contract-phantom-round': require('@/assets/game/ui/cards/contract-phantom-round.png'),
+  'contract-marked-man': require('@/assets/game/ui/cards/contract-marked-man.png'),
+  'contract-double-nothing': require('@/assets/game/ui/cards/contract-double-nothing.png'),
+  'contract-ghost-protocol': require('@/assets/game/ui/cards/contract-ghost-protocol.png'),
+  'dossier-double-agent': require('@/assets/game/ui/cards/dossier-double-agent.png'),
+  'dossier-burn-notice': require('@/assets/game/ui/cards/dossier-burn-notice.png'),
+  'dossier-deep-cover': require('@/assets/game/ui/cards/dossier-deep-cover.png'),
+  'dossier-blood-oath': require('@/assets/game/ui/cards/dossier-blood-oath.png'),
+  'dossier-inside-job': require('@/assets/game/ui/cards/dossier-inside-job.png'),
+};
+
 export const ITEM_ICON_MAP: Record<string, any> = {
   'item-hollow-points': require('@/assets/game/ui/icons/item-hollow-points.png'),
   'item-blood-money': require('@/assets/game/ui/icons/item-blood-money.png'),
@@ -40,4 +67,5 @@ export const WEAPON_ICON_MAP: Record<string, any> = {
 export const ALL_ICON_MAP: Record<string, any> = {
   ...ITEM_ICON_MAP,
   ...WEAPON_ICON_MAP,
+  ...CARD_ICON_MAP,
 };

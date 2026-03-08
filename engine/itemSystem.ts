@@ -292,12 +292,12 @@ export function getConsumableItems(): ItemDefinition[] {
   return ITEM_CATALOG.filter((item) => item.duration === 'consumable');
 }
 
-export function canAddPermanentItem(owned: OwnedItem[]): boolean {
+export function canAddPermanentItem(owned: OwnedItem[], maxSlots?: number): boolean {
   const permanentCount = owned.filter((o) => {
     const def = getItemDefinition(o.definitionId);
     return def?.duration === 'permanent';
   }).length;
-  return permanentCount < MAX_PERMANENT_SLOTS;
+  return permanentCount < (maxSlots ?? MAX_PERMANENT_SLOTS);
 }
 
 export function canAddConsumable(owned: OwnedItem[]): boolean {

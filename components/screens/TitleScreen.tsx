@@ -87,7 +87,7 @@ function ScanLine() {
 }
 
 export default function TitleScreen() {
-  const { startRun, openSettings } = useGameState();
+  const { startRun, openSettings, openGlossary } = useGameState();
 
   const titleOpacity = useSharedValue(0);
   const subtitleOpacity = useSharedValue(0);
@@ -153,6 +153,17 @@ export default function TitleScreen() {
           >
             <Ionicons name="locate-outline" size={22} color={GameColors.background} style={styles.buttonIcon} />
             <Text style={styles.primaryButtonText}>START MISSION</Text>
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.secondaryButton,
+              pressed && styles.secondaryButtonPressed,
+            ]}
+            onPress={openGlossary}
+          >
+            <Ionicons name="book-outline" size={20} color={GameColors.accentGold} style={styles.buttonIcon} />
+            <Text style={[styles.secondaryButtonText, { color: GameColors.accentGold }]}>GLOSSARY</Text>
           </Pressable>
 
           <Pressable

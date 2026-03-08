@@ -24,6 +24,16 @@ import {
   applyPerfectionistBonus,
 } from '@/engine/scoreCalculator';
 import { getLevelConfig as getLevelConfigFromManager, LevelConfig } from '@/engine/levelManager';
+import {
+  WeaponModDefinition,
+  IntelCardDefinition,
+  ContractModifierDefinition,
+  DossierDefinition,
+  getModDefinition,
+  getModSellPrice,
+  MAX_WEAPON_MOD_SLOTS,
+  getAnyCardDefinition,
+} from '@/engine/cardSystem';
 
 export type GamePhase =
   | 'menu'
@@ -35,7 +45,8 @@ export type GamePhase =
   | 'levelFailed'
   | 'shop'
   | 'gameover'
-  | 'settings';
+  | 'settings'
+  | 'glossary';
 
 export type { LevelConfig };
 
@@ -101,6 +112,15 @@ interface GameState {
   activeConsumableIds: string[];
   consecutiveKills: number;
 
+  equippedMods: string[];
+  intelLevels: Record<string, number>;
+  activeContracts: string[];
+  dossierFlatMult: number;
+  deepCoverBounties: number;
+  thresholdReduction: number;
+  discoveredCards: string[];
+  maxPermanentSlots: number;
+
   currentBountyResult: ScoreBreakdown | null;
   levelScoreBreakdowns: ScoreBreakdown[];
 
@@ -136,10 +156,17 @@ interface GameStateContextValue extends GameState {
   sellItem: (definitionId: string) => void;
   buyWeapon: (weaponDef: WeaponDefinition) => boolean;
   useConsumable: (definitionId: string) => void;
+  buyWeaponMod: (mod: WeaponModDefinition) => boolean;
+  sellWeaponMod: (modId: string) => void;
+  buyIntelCard: (intel: IntelCardDefinition) => boolean;
+  buyContractModifier: (contract: ContractModifierDefinition) => boolean;
+  buyDossier: (dossier: DossierDefinition) => boolean;
   exitShop: () => void;
   returnToMenu: () => void;
   openSettings: () => void;
   closeSettings: () => void;
+  openGlossary: () => void;
+  closeGlossary: () => void;
 }
 
 const GameStateContext = createContext<GameStateContextValue | null>(null);
@@ -162,6 +189,14 @@ function createInitialState(): GameState {
     ownedItems: [],
     activeConsumableIds: [],
     consecutiveKills: 0,
+    equippedMods: [],
+    intelLevels: {},
+    activeContracts: [],
+    dossierFlatMult: 0,
+    deepCoverBounties: 0,
+    thresholdReduction: 0,
+    discoveredCards: [],
+    maxPermanentSlots: 5,
     currentBountyResult: null,
     levelScoreBreakdowns: [],
     scopeState: createScopeState(),
@@ -290,7 +325,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         prev.levelConfig.baseCashPerBounty,
         performance,
         prev.ownedItems,
-        prev.activeConsumableIds
+        prev.activeConsumableIds,
+        prev.equippedMods,
+        prev.intelLevels,
+        prev.activeContracts,
+        prev.dossierFlatMult
       );
 
       const newLevelScore = prev.levelScore + scoreBreakdown.bountyScore;
@@ -307,6 +346,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         return true;
       });
 
+      const newDeepCover = prev.deepCoverBounties > 0 ? prev.deepCoverBounties - 1 : 0;
+
       return {
         ...prev,
         gamePhase: 'bountyResult' as GamePhase,
@@ -319,6 +360,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         levelScoreBreakdowns: newBreakdowns,
         ownedItems: newOwnedItems,
         activeConsumableIds: [],
+        activeContracts: [],
+        deepCoverBounties: newDeepCover,
       };
     });
   }, []);
@@ -432,12 +475,17 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const discoverCard = useCallback((cardId: string, prev: GameState): string[] => {
+    if (prev.discoveredCards.includes(cardId)) return prev.discoveredCards;
+    return [...prev.discoveredCards, cardId];
+  }, []);
+
   const buyItem = useCallback((itemDef: ItemDefinition): boolean => {
     let success = false;
     setState(prev => {
       if (prev.runCash < itemDef.cost) return prev;
 
-      if (itemDef.duration === 'permanent' && !canAddPermanentItem(prev.ownedItems)) return prev;
+      if (itemDef.duration === 'permanent' && !canAddPermanentItem(prev.ownedItems, prev.maxPermanentSlots)) return prev;
       if (itemDef.duration === 'consumable' && !canAddConsumable(prev.ownedItems)) return prev;
 
       const newItem: OwnedItem = {
@@ -450,10 +498,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         ...prev,
         runCash: prev.runCash - itemDef.cost,
         ownedItems: [...prev.ownedItems, newItem],
+        discoveredCards: discoverCard(itemDef.id, prev),
       };
     });
     return success;
-  }, []);
+  }, [discoverCard]);
 
   const sellItem = useCallback((definitionId: string) => {
     setState(prev => {
@@ -481,10 +530,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         ...prev,
         runCash: prev.runCash - weaponDef.cost,
         equippedWeaponId: weaponDef.id,
+        discoveredCards: discoverCard(weaponDef.id, prev),
       };
     });
     return success;
-  }, []);
+  }, [discoverCard]);
 
   const useConsumable = useCallback((definitionId: string) => {
     setState(prev => {
@@ -499,6 +549,126 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const buyWeaponMod = useCallback((mod: WeaponModDefinition): boolean => {
+    let success = false;
+    setState(prev => {
+      if (prev.runCash < mod.cost) return prev;
+      if (prev.equippedMods.length >= MAX_WEAPON_MOD_SLOTS) return prev;
+      if (prev.equippedMods.includes(mod.id)) return prev;
+      success = true;
+      return {
+        ...prev,
+        runCash: prev.runCash - mod.cost,
+        equippedMods: [...prev.equippedMods, mod.id],
+        discoveredCards: discoverCard(mod.id, prev),
+      };
+    });
+    return success;
+  }, [discoverCard]);
+
+  const sellWeaponMod = useCallback((modId: string) => {
+    setState(prev => {
+      const mod = getModDefinition(modId);
+      if (!mod) return prev;
+      const idx = prev.equippedMods.indexOf(modId);
+      if (idx === -1) return prev;
+      const newMods = [...prev.equippedMods];
+      newMods.splice(idx, 1);
+      return {
+        ...prev,
+        runCash: prev.runCash + getModSellPrice(mod),
+        equippedMods: newMods,
+      };
+    });
+  }, []);
+
+  const buyIntelCard = useCallback((intel: IntelCardDefinition): boolean => {
+    let success = false;
+    setState(prev => {
+      if (prev.runCash < intel.cost) return prev;
+      const currentLevel = prev.intelLevels[intel.id] ?? 0;
+      if (currentLevel >= intel.baseBonusValues.length) return prev;
+      success = true;
+      return {
+        ...prev,
+        runCash: prev.runCash - intel.cost,
+        intelLevels: { ...prev.intelLevels, [intel.id]: currentLevel + 1 },
+        discoveredCards: discoverCard(intel.id, prev),
+      };
+    });
+    return success;
+  }, [discoverCard]);
+
+  const buyContractModifier = useCallback((contract: ContractModifierDefinition): boolean => {
+    let success = false;
+    setState(prev => {
+      if (prev.runCash < contract.cost) return prev;
+      success = true;
+      return {
+        ...prev,
+        runCash: prev.runCash - contract.cost,
+        activeContracts: [...prev.activeContracts, contract.id],
+        discoveredCards: discoverCard(contract.id, prev),
+      };
+    });
+    return success;
+  }, [discoverCard]);
+
+  const buyDossier = useCallback((dossier: DossierDefinition): boolean => {
+    let success = false;
+    setState(prev => {
+      if (prev.runCash < dossier.cost) return prev;
+      success = true;
+      const newState = {
+        ...prev,
+        runCash: prev.runCash - dossier.cost,
+        discoveredCards: discoverCard(dossier.id, prev),
+      };
+
+      switch (dossier.effectType) {
+        case 'doubleAgent': {
+          if (prev.equippedMods.length > 0 && prev.equippedMods.length < MAX_WEAPON_MOD_SLOTS) {
+            const randomMod = prev.equippedMods[Math.floor(Math.random() * prev.equippedMods.length)];
+            newState.equippedMods = [...prev.equippedMods, randomMod];
+          }
+          break;
+        }
+        case 'burnNotice': {
+          if (prev.equippedMods.length > 0) {
+            const removedIdx = Math.floor(Math.random() * prev.equippedMods.length);
+            const newMods = [...prev.equippedMods];
+            newMods.splice(removedIdx, 1);
+            newState.equippedMods = newMods;
+            newState.dossierFlatMult = prev.dossierFlatMult + 1.0;
+          } else {
+            success = false;
+          }
+          break;
+        }
+        case 'deepCover': {
+          newState.deepCoverBounties = prev.deepCoverBounties + 3;
+          break;
+        }
+        case 'bloodOath': {
+          if (prev.maxPermanentSlots <= 1) {
+            success = false;
+          } else {
+            newState.maxPermanentSlots = prev.maxPermanentSlots - 1;
+            newState.dossierFlatMult = prev.dossierFlatMult + 0.5;
+          }
+          break;
+        }
+        case 'insideJob': {
+          newState.thresholdReduction = prev.thresholdReduction + 0.3;
+          break;
+        }
+      }
+
+      return success ? newState : prev;
+    });
+    return success;
+  }, [discoverCard]);
+
   const exitShop = useCallback(() => {
     setState(prev => {
       const nextLevel = prev.currentLevel + 1;
@@ -512,6 +682,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         isEndless,
         currentBountyResult: null,
         levelScoreBreakdowns: [],
+        activeContracts: [],
+        thresholdReduction: 0,
       };
     });
   }, []);
@@ -525,6 +697,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const closeSettings = useCallback(() => {
+    setState(prev => ({ ...prev, gamePhase: prev.previousPhase ?? 'menu', previousPhase: null }));
+  }, []);
+
+  const openGlossary = useCallback(() => {
+    setState(prev => ({ ...prev, previousPhase: prev.gamePhase, gamePhase: 'glossary' as GamePhase }));
+  }, []);
+
+  const closeGlossary = useCallback(() => {
     setState(prev => ({ ...prev, gamePhase: prev.previousPhase ?? 'menu', previousPhase: null }));
   }, []);
 
@@ -554,10 +734,17 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       sellItem,
       buyWeapon,
       useConsumable,
+      buyWeaponMod,
+      sellWeaponMod,
+      buyIntelCard,
+      buyContractModifier,
+      buyDossier,
       exitShop,
       returnToMenu,
       openSettings,
       closeSettings,
+      openGlossary,
+      closeGlossary,
     };
   }, [
     state,
@@ -576,10 +763,17 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     sellItem,
     buyWeapon,
     useConsumable,
+    buyWeaponMod,
+    sellWeaponMod,
+    buyIntelCard,
+    buyContractModifier,
+    buyDossier,
     exitShop,
     returnToMenu,
     openSettings,
     closeSettings,
+    openGlossary,
+    closeGlossary,
     effectiveBulletsPerBounty,
     effectiveBountyCount,
   ]);

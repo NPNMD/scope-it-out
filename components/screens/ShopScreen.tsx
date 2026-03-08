@@ -49,6 +49,22 @@ import {
 } from '@/engine/weaponSystem';
 import { calculateScoringPower } from '@/engine/scoreCalculator';
 import { getLevelConfig, getNextLevel, getEffectiveBountyCount } from '@/engine/levelManager';
+import {
+  WeaponModDefinition,
+  IntelCardDefinition,
+  ContractModifierDefinition,
+  DossierDefinition,
+  generateModOfferings,
+  generateIntelOfferings,
+  generateContractOfferings,
+  generateDossierOffering,
+  getModDefinition,
+  getModSellPrice,
+  MAX_WEAPON_MOD_SLOTS,
+  CARD_TYPE_COLORS,
+  RARITY_COLORS,
+} from '@/engine/cardSystem';
+import { CARD_ICON_MAP } from '@/constants/iconMap';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const CARD_WIDTH = Math.min((SCREEN_W - 64) / 2, 170);
@@ -584,15 +600,175 @@ const spStyles = StyleSheet.create({
   },
 });
 
+function ModCard({
+  mod,
+  canAfford,
+  canEquip,
+  onBuy,
+  index,
+}: {
+  mod: WeaponModDefinition;
+  canAfford: boolean;
+  canEquip: boolean;
+  onBuy: () => void;
+  index: number;
+}) {
+  const scale = useSharedValue(1);
+  const isDisabled = !canAfford || !canEquip;
+  const iconSource = CARD_ICON_MAP[mod.icon];
+  const rarityColor = RARITY_COLORS[mod.rarity] ?? GameColors.textMuted;
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePress = useCallback(() => {
+    if (isDisabled) return;
+    scale.value = withSequence(withSpring(0.92, { damping: 15 }), withSpring(1, { damping: 10 }));
+    onBuy();
+  }, [isDisabled, onBuy, scale]);
+
+  const effectDesc = [];
+  if (mod.effect.flatMult) effectDesc.push(`+${mod.effect.flatMult}x MULT`);
+  if (mod.effect.conditionalMult) effectDesc.push(`+${mod.effect.conditionalMult.value}x ${mod.effect.conditionalMult.condition}`);
+  if (mod.effect.noCollateralDouble) effectDesc.push('2x No Collateral');
+  if (mod.effect.swayReduction) effectDesc.push(`-${Math.round(mod.effect.swayReduction * 100)}% sway`);
+  if (mod.effect.maxZoomBonus) effectDesc.push(`+${mod.effect.maxZoomBonus} zoom`);
+  if (mod.effect.targetHighlight) effectDesc.push(`${mod.effect.targetHighlight}s highlight`);
+
+  return (
+    <Animated.View entering={FadeInDown.delay(100 + index * 80).duration(400)} style={styles.cardOuter}>
+      <Animated.View style={[styles.card, animStyle, isDisabled && styles.cardDisabled]}>
+        <View style={[styles.cardCategoryBar, { backgroundColor: CARD_TYPE_COLORS.weaponMod }]}>
+          <Text style={styles.cardCategoryText}>WEAPON MOD</Text>
+          <Text style={[styles.cardDurationTag, { color: rarityColor }]}>{mod.rarity.toUpperCase()}</Text>
+        </View>
+        <View style={styles.cardBody}>
+          {iconSource ? (
+            <Image source={iconSource} style={styles.cardIcon} resizeMode="contain" />
+          ) : (
+            <View style={[styles.cardIconPlaceholder, { borderColor: CARD_TYPE_COLORS.weaponMod }]}>
+              <MaterialCommunityIcons name="wrench" size={24} color={CARD_TYPE_COLORS.weaponMod} />
+            </View>
+          )}
+          <Text style={styles.cardName} numberOfLines={1}>{mod.name}</Text>
+          <Text style={styles.cardDesc} numberOfLines={2}>{mod.description}</Text>
+          {effectDesc.length > 0 && (
+            <View style={styles.statTagsRow}>
+              {effectDesc.map((e, i) => (
+                <View key={i} style={[styles.statTag, { borderColor: CARD_TYPE_COLORS.weaponMod }]}>
+                  <Text style={[styles.statTagValue, { color: CARD_TYPE_COLORS.weaponMod }]}>{e}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+        <TouchableOpacity
+          style={[styles.buyButton, isDisabled ? styles.buyButtonDisabled : { backgroundColor: CARD_TYPE_COLORS.weaponMod }]}
+          onPress={handlePress}
+          activeOpacity={0.7}
+          disabled={isDisabled}
+        >
+          <MaterialCommunityIcons name="cash" size={14} color={isDisabled ? GameColors.textMuted : '#000'} />
+          <Text style={[styles.buyButtonText, isDisabled && styles.buyButtonTextDisabled]}>${mod.cost.toLocaleString()}</Text>
+        </TouchableOpacity>
+        {!canEquip && canAfford && <Text style={styles.slotFullText}>MOD SLOTS FULL</Text>}
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+function GenericCardShop({
+  name,
+  description,
+  icon,
+  cost,
+  cardType,
+  effectLabel,
+  canAfford,
+  onBuy,
+  index,
+}: {
+  name: string;
+  description: string;
+  icon: string;
+  cost: number;
+  cardType: 'intel' | 'contract' | 'dossier';
+  effectLabel: string;
+  canAfford: boolean;
+  onBuy: () => void;
+  index: number;
+}) {
+  const scale = useSharedValue(1);
+  const iconSource = CARD_ICON_MAP[icon];
+  const color = CARD_TYPE_COLORS[cardType];
+
+  const typeLabels = { intel: 'INTEL', contract: 'CONTRACT', dossier: 'DOSSIER' };
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePress = useCallback(() => {
+    if (!canAfford) return;
+    scale.value = withSequence(withSpring(0.92, { damping: 15 }), withSpring(1, { damping: 10 }));
+    onBuy();
+  }, [canAfford, onBuy, scale]);
+
+  return (
+    <Animated.View entering={FadeInDown.delay(100 + index * 80).duration(400)} style={styles.cardOuter}>
+      <Animated.View style={[styles.card, animStyle, !canAfford && styles.cardDisabled, cardType === 'dossier' && { borderColor: CARD_TYPE_COLORS.dossier, borderWidth: 1.5 }]}>
+        <View style={[styles.cardCategoryBar, { backgroundColor: color }]}>
+          <Text style={styles.cardCategoryText}>{typeLabels[cardType]}</Text>
+          {cardType === 'dossier' && <Text style={styles.cardDurationTag}>RARE</Text>}
+          {cardType === 'contract' && <Text style={styles.cardDurationTag}>1x USE</Text>}
+        </View>
+        <View style={styles.cardBody}>
+          {iconSource ? (
+            <Image source={iconSource} style={styles.cardIcon} resizeMode="contain" />
+          ) : (
+            <View style={[styles.cardIconPlaceholder, { borderColor: color }]}>
+              <MaterialCommunityIcons name="card-text" size={24} color={color} />
+            </View>
+          )}
+          <Text style={styles.cardName} numberOfLines={1}>{name}</Text>
+          <Text style={styles.cardDesc} numberOfLines={2}>{description}</Text>
+          <View style={styles.statTagsRow}>
+            <View style={[styles.statTag, { borderColor: color }]}>
+              <Text style={[styles.statTagValue, { color }]}>{effectLabel}</Text>
+            </View>
+          </View>
+        </View>
+        <TouchableOpacity
+          style={[styles.buyButton, !canAfford ? styles.buyButtonDisabled : { backgroundColor: color }]}
+          onPress={handlePress}
+          activeOpacity={0.7}
+          disabled={!canAfford}
+        >
+          <MaterialCommunityIcons name="cash" size={14} color={!canAfford ? GameColors.textMuted : '#000'} />
+          <Text style={[styles.buyButtonText, !canAfford && styles.buyButtonTextDisabled]}>${cost.toLocaleString()}</Text>
+        </TouchableOpacity>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
 export default function ShopScreen() {
   const {
     currentLevel,
     runCash,
     ownedItems,
     equippedWeaponId,
+    equippedMods,
+    intelLevels,
     buyItem,
     sellItem,
     buyWeapon,
+    buyWeaponMod,
+    sellWeaponMod,
+    buyIntelCard,
+    buyContractModifier,
+    buyDossier,
     exitShop,
   } = useGameState();
 
@@ -602,6 +778,18 @@ export default function ShopScreen() {
   );
   const [weaponOfferings, setWeaponOfferings] = useState<WeaponDefinition[]>(() =>
     generateWeaponOfferings(equippedWeaponId, currentLevel, 2)
+  );
+  const [modOfferings, setModOfferings] = useState<WeaponModDefinition[]>(() =>
+    generateModOfferings(currentLevel, equippedMods, 2)
+  );
+  const [intelOfferings, setIntelOfferings] = useState<IntelCardDefinition[]>(() =>
+    generateIntelOfferings(currentLevel, intelLevels, 1)
+  );
+  const [contractOfferings, setContractOfferings] = useState<ContractModifierDefinition[]>(() =>
+    generateContractOfferings(currentLevel, 2)
+  );
+  const [dossierOffering, setDossierOffering] = useState<DossierDefinition | null>(() =>
+    generateDossierOffering(currentLevel)
   );
 
   const currentWeapon = getWeaponDefinition(equippedWeaponId);
@@ -628,6 +816,34 @@ export default function ShopScreen() {
     }
   }, [buyWeapon]);
 
+  const handleBuyMod = useCallback((mod: WeaponModDefinition) => {
+    const success = buyWeaponMod(mod);
+    if (success) {
+      setModOfferings(prev => prev.filter(m => m.id !== mod.id));
+    }
+  }, [buyWeaponMod]);
+
+  const handleBuyIntel = useCallback((intel: IntelCardDefinition) => {
+    const success = buyIntelCard(intel);
+    if (success) {
+      setIntelOfferings(prev => prev.filter(i => i.id !== intel.id));
+    }
+  }, [buyIntelCard]);
+
+  const handleBuyContract = useCallback((contract: ContractModifierDefinition) => {
+    const success = buyContractModifier(contract);
+    if (success) {
+      setContractOfferings(prev => prev.filter(c => c.id !== contract.id));
+    }
+  }, [buyContractModifier]);
+
+  const handleBuyDossier = useCallback((dossier: DossierDefinition) => {
+    const success = buyDossier(dossier);
+    if (success) {
+      setDossierOffering(null);
+    }
+  }, [buyDossier]);
+
   const handleSell = useCallback((definitionId: string) => {
     sellItem(definitionId);
   }, [sellItem]);
@@ -635,8 +851,12 @@ export default function ShopScreen() {
   const handleReroll = useCallback(() => {
     if (runCash < rerollCost) return;
     setOfferings(generateShopOfferings(currentLevel, ownedItems, 4));
+    setModOfferings(generateModOfferings(currentLevel, equippedMods, 2));
+    setIntelOfferings(generateIntelOfferings(currentLevel, intelLevels, 1));
+    setContractOfferings(generateContractOfferings(currentLevel, 2));
+    setDossierOffering(generateDossierOffering(currentLevel));
     setRerollCount(prev => prev + 1);
-  }, [currentLevel, ownedItems, rerollCost, runCash]);
+  }, [currentLevel, ownedItems, equippedMods, intelLevels, rerollCost, runCash]);
 
   return (
     <View style={styles.container}>
@@ -715,6 +935,131 @@ export default function ShopScreen() {
                   index={idx}
                 />
               ))}
+            </View>
+          </>
+        )}
+
+        {modOfferings.length > 0 && (
+          <>
+            <View style={styles.divider} />
+            <View style={styles.weaponSectionHeader}>
+              <MaterialCommunityIcons name="wrench" size={18} color={CARD_TYPE_COLORS.weaponMod} />
+              <Text style={[styles.weaponSectionTitle, { color: CARD_TYPE_COLORS.weaponMod }]}>
+                ARMORY ({equippedMods.length}/{MAX_WEAPON_MOD_SLOTS})
+              </Text>
+            </View>
+
+            {equippedMods.length > 0 && (
+              <View style={styles.equippedModsRow}>
+                {equippedMods.map((modId) => {
+                  const mod = getModDefinition(modId);
+                  if (!mod) return null;
+                  const modIcon = CARD_ICON_MAP[mod.icon];
+                  return (
+                    <TouchableOpacity
+                      key={modId}
+                      style={styles.equippedModBadge}
+                      onLongPress={() => sellWeaponMod(modId)}
+                      delayLongPress={500}
+                    >
+                      {modIcon && <Image source={modIcon} style={styles.equippedModIcon} resizeMode="contain" />}
+                      <Text style={styles.equippedModName} numberOfLines={1}>{mod.name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+
+            <View style={styles.offeringsGrid}>
+              {modOfferings.map((mod, idx) => (
+                <ModCard
+                  key={mod.id}
+                  mod={mod}
+                  canAfford={runCash >= mod.cost}
+                  canEquip={equippedMods.length < MAX_WEAPON_MOD_SLOTS}
+                  onBuy={() => handleBuyMod(mod)}
+                  index={idx}
+                />
+              ))}
+            </View>
+          </>
+        )}
+
+        {intelOfferings.length > 0 && (
+          <>
+            <View style={styles.divider} />
+            <View style={styles.weaponSectionHeader}>
+              <MaterialCommunityIcons name="brain" size={18} color={CARD_TYPE_COLORS.intel} />
+              <Text style={[styles.weaponSectionTitle, { color: CARD_TYPE_COLORS.intel }]}>INTELLIGENCE</Text>
+            </View>
+            <View style={styles.offeringsGrid}>
+              {intelOfferings.map((intel, idx) => {
+                const currentLvl = intelLevels[intel.performanceType] ?? 0;
+                const nextVal = currentLvl < intel.baseBonusValues.length ? intel.baseBonusValues[currentLvl] : null;
+                return (
+                  <GenericCardShop
+                    key={intel.id}
+                    name={intel.name}
+                    description={intel.description}
+                    icon={intel.icon}
+                    cost={intel.cost}
+                    cardType="intel"
+                    effectLabel={nextVal !== null ? `Lvl ${currentLvl} → ${currentLvl + 1} (${nextVal}x)` : 'MAX LEVEL'}
+                    canAfford={runCash >= intel.cost && nextVal !== null}
+                    onBuy={() => handleBuyIntel(intel)}
+                    index={idx}
+                  />
+                );
+              })}
+            </View>
+          </>
+        )}
+
+        {contractOfferings.length > 0 && (
+          <>
+            <View style={styles.divider} />
+            <View style={styles.weaponSectionHeader}>
+              <MaterialCommunityIcons name="file-document" size={18} color={CARD_TYPE_COLORS.contract} />
+              <Text style={[styles.weaponSectionTitle, { color: CARD_TYPE_COLORS.contract }]}>CONTRACTS</Text>
+            </View>
+            <View style={styles.offeringsGrid}>
+              {contractOfferings.map((contract, idx) => (
+                <GenericCardShop
+                  key={contract.id}
+                  name={contract.name}
+                  description={contract.description}
+                  icon={contract.icon}
+                  cost={contract.cost}
+                  cardType="contract"
+                  effectLabel={contract.effectLabel}
+                  canAfford={runCash >= contract.cost}
+                  onBuy={() => handleBuyContract(contract)}
+                  index={idx}
+                />
+              ))}
+            </View>
+          </>
+        )}
+
+        {dossierOffering && (
+          <>
+            <View style={styles.divider} />
+            <View style={styles.weaponSectionHeader}>
+              <MaterialCommunityIcons name="folder-star" size={18} color={CARD_TYPE_COLORS.dossier} />
+              <Text style={[styles.weaponSectionTitle, { color: CARD_TYPE_COLORS.dossier }]}>DOSSIER</Text>
+            </View>
+            <View style={styles.offeringsGrid}>
+              <GenericCardShop
+                name={dossierOffering.name}
+                description={dossierOffering.description}
+                icon={dossierOffering.icon}
+                cost={dossierOffering.cost}
+                cardType="dossier"
+                effectLabel={dossierOffering.effectLabel}
+                canAfford={runCash >= dossierOffering.cost}
+                onBuy={() => handleBuyDossier(dossierOffering)}
+                index={0}
+              />
             </View>
           </>
         )}
@@ -1172,5 +1517,32 @@ const styles = StyleSheet.create({
   weaponStatValue: {
     fontSize: 6,
     fontFamily: PIXEL_FONT,
+  },
+  equippedModsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+  },
+  equippedModBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(232, 146, 30, 0.12)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(232, 146, 30, 0.3)',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    gap: 6,
+  },
+  equippedModIcon: {
+    width: 20,
+    height: 20,
+  },
+  equippedModName: {
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
+    color: '#E8921E',
+    maxWidth: 80,
   },
 });
