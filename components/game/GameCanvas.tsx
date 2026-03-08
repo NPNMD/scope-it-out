@@ -1,5 +1,15 @@
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
-import { View, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withSequence,
+  withDelay,
+  withSpring,
+  Easing,
+  runOnJS,
+} from 'react-native-reanimated';
 import ScorePopup from '@/components/hud/ScorePopup';
 import { calculateBountyScore, BountyPerformance } from '@/engine/scoreCalculator';
 import {
@@ -155,6 +165,16 @@ export function GameCanvas() {
   const [killPopup, setKillPopup] = useState<{ baseCash: number; multiplier: number; runningTotal: number } | null>(null);
   const [showKillPopup, setShowKillPopup] = useState(false);
 
+  const [countdownPhase, setCountdownPhase] = useState<'loading' | 'countdown' | 'go' | 'done'>('done');
+  const [countdownNumber, setCountdownNumber] = useState(3);
+  const countdownActiveRef = useRef(false);
+  const sceneReadyRef = useRef(false);
+
+  const countdownScale = useSharedValue(1);
+  const countdownOpacity = useSharedValue(1);
+
+  const allImagesLoaded = cityBackground !== null && crowdImages.some(img => img !== null);
+
   useEffect(() => {
     if (gamePhase !== 'playing' || !levelConfig) return;
 
@@ -209,7 +229,71 @@ export function GameCanvas() {
     setSplatDecals([]);
     setScreenShake(shakeRef.current);
     setTimeRemaining(levelConfig.timeLimit + extraTime);
+
+    countdownActiveRef.current = true;
+    sceneReadyRef.current = false;
+    setCountdownPhase('loading');
+    setCountdownNumber(3);
   }, [bountyKey]);
+
+  useEffect(() => {
+    if (countdownPhase !== 'loading') return;
+
+    if (!allImagesLoaded) {
+      const fallbackTimer = setTimeout(() => {
+        if (countdownPhase === 'loading') {
+          sceneReadyRef.current = true;
+          setCountdownPhase('countdown');
+          setCountdownNumber(3);
+        }
+      }, 3000);
+      return () => clearTimeout(fallbackTimer);
+    }
+
+    sceneReadyRef.current = true;
+    setCountdownPhase('countdown');
+    setCountdownNumber(3);
+
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    const animateNumber = (scale: number, damping: number, stiffness: number, fadeDelay: number) => {
+      countdownScale.value = scale;
+      countdownOpacity.value = 1;
+      countdownScale.value = withSpring(1, { damping, stiffness });
+      countdownOpacity.value = withDelay(fadeDelay, withTiming(0, { duration: 200 }));
+    };
+
+    animateNumber(2, 8, 300, 600);
+
+    timers.push(setTimeout(() => {
+      setCountdownNumber(2);
+      animateNumber(2, 8, 300, 600);
+    }, 900));
+
+    timers.push(setTimeout(() => {
+      setCountdownNumber(1);
+      animateNumber(2, 8, 300, 600);
+    }, 1800));
+
+    timers.push(setTimeout(() => {
+      setCountdownPhase('go');
+      animateNumber(3, 6, 250, 400);
+    }, 2700));
+
+    timers.push(setTimeout(() => {
+      countdownActiveRef.current = false;
+      setCountdownPhase('done');
+    }, 3300));
+
+    return () => {
+      timers.forEach(t => clearTimeout(t));
+    };
+  }, [countdownPhase, allImagesLoaded]);
+
+  const countdownAnimStyle = useAnimatedStyle(() => ({
+    opacity: countdownOpacity.value,
+    transform: [{ scale: countdownScale.value }],
+  }));
 
   const layout = layoutRef.current;
 
@@ -224,6 +308,7 @@ export function GameCanvas() {
 
   const update = useCallback((dt: number) => {
     if (gameEndedRef.current) return;
+    if (countdownActiveRef.current) return;
 
     timeElapsedRef.current += dt;
     const remaining = Math.max(0, timeLimit - timeElapsedRef.current);
@@ -404,8 +489,6 @@ export function GameCanvas() {
   const isPlaying = gamePhase === 'playing' && !gameEndedRef.current;
   useGameLoop(update, isPlaying);
 
-  const allImagesLoaded = cityBackground !== null && crowdImages.some(img => img !== null);
-
   const sortedNpcs = [...npcsRef.current].sort((a, b) => a.zIndex - b.zIndex);
 
   const shakeOffsetX = screenShake.active ? screenShake.offsetX : 0;
@@ -532,6 +615,24 @@ export function GameCanvas() {
         )}
       </Canvas>
 
+      {countdownPhase !== 'done' && (
+        <View style={styles.countdownOverlay} pointerEvents="none">
+          {countdownPhase === 'loading' && (
+            <Text style={styles.countdownLoading}>LOADING...</Text>
+          )}
+          {countdownPhase === 'countdown' && (
+            <Animated.View style={countdownAnimStyle}>
+              <Text style={styles.countdownText}>{countdownNumber}</Text>
+            </Animated.View>
+          )}
+          {countdownPhase === 'go' && (
+            <Animated.View style={countdownAnimStyle}>
+              <Text style={styles.countdownGo}>GO</Text>
+            </Animated.View>
+          )}
+        </View>
+      )}
+
       {showKillPopup && killPopup && (
         <ScorePopup
           baseCash={killPopup.baseCash}
@@ -552,5 +653,35 @@ export function GameCanvas() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  countdownOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    zIndex: 50,
+  },
+  countdownLoading: {
+    color: GameColors.textMuted,
+    fontSize: 16,
+    fontWeight: '700' as const,
+    letterSpacing: 4,
+  },
+  countdownText: {
+    color: '#FFFFFF',
+    fontSize: 64,
+    fontWeight: '900' as const,
+    textShadowColor: 'rgba(255, 68, 68, 0.8)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 20,
+  },
+  countdownGo: {
+    color: GameColors.cashGreen,
+    fontSize: 56,
+    fontWeight: '900' as const,
+    letterSpacing: 8,
+    textShadowColor: 'rgba(0, 255, 136, 0.8)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 20,
   },
 });

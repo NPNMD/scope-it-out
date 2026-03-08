@@ -97,9 +97,13 @@ function TargetPortraitRow({ targetIndices, killedTargetIndices }: { targetIndic
         return (
           <View key={`${tIdx}-${i}`} style={[styles.targetPortrait, isKilled && styles.targetPortraitKilled]}>
             {portrait ? (
-              <Image source={portrait as any} style={styles.targetPortraitImage} resizeMode="cover" />
+              <View style={styles.targetPortraitClip}>
+                <Image source={portrait as any} style={styles.targetPortraitImage} />
+              </View>
             ) : (
-              <Ionicons name="person" size={16} color={GameColors.textMuted} />
+              <View style={styles.targetPortraitClip}>
+                <Ionicons name="person" size={16} color={GameColors.textMuted} />
+              </View>
             )}
             {isKilled && (
               <View style={styles.targetKilledOverlay}>
@@ -338,12 +342,21 @@ const styles = StyleSheet.create({
   targetPortraitKilled: {
     opacity: 0.5,
   },
-  targetPortraitImage: {
+  targetPortraitClip: {
     width: 28,
     height: 28,
     borderRadius: 4,
     borderWidth: 1,
     borderColor: GameColors.accentRed,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  targetPortraitImage: {
+    width: 140,
+    height: 112,
+    marginLeft: 0,
+    marginTop: 0,
   },
   targetKilledOverlay: {
     position: 'absolute',
