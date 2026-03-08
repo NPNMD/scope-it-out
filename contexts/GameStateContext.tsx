@@ -402,12 +402,29 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   const proceedFromLevelResult = useCallback(() => {
     setState(prev => {
-      if (prev.gamePhase === 'levelComplete') {
+      if (!prev.levelConfig) {
+        return { ...prev, gamePhase: 'gameover' as GamePhase };
+      }
+
+      const thresholdMet = prev.levelScore >= prev.levelConfig.threshold;
+
+      if (thresholdMet) {
+        const perfectionist = applyPerfectionistBonus(prev.levelScoreBreakdowns, prev.ownedItems);
         return {
           ...prev,
           gamePhase: 'shop' as GamePhase,
+          levelScore: prev.gamePhase !== 'levelComplete'
+            ? prev.levelScore + perfectionist.bonusScore
+            : prev.levelScore,
+          totalRunScore: prev.gamePhase !== 'levelComplete'
+            ? prev.totalRunScore + perfectionist.bonusScore
+            : prev.totalRunScore,
+          runCash: prev.gamePhase !== 'levelComplete'
+            ? prev.runCash + perfectionist.bonusScore
+            : prev.runCash,
         };
       }
+
       return {
         ...prev,
         gamePhase: 'gameover' as GamePhase,
