@@ -33,7 +33,7 @@
 - `components/hud/DossierCard.tsx` — (UNUSED — dossier modal now integrated into LevelHud)
 - `components/hud/TouchControls.tsx` — Mobile buttons (fire, breath hold, zoom) + bullet display + web keyboard hints
 - `components/hud/ScorePopup.tsx` — Balatro-style score animation (base cash → multiplier → total)
-- `components/hud/LevelHud.tsx` — Level progress HUD: level number, bounty counter, bullet icons, score threshold progress bar, active items, tappable target portrait row with multi-target dossier modal
+- `components/hud/LevelHud.tsx` — Balatro-style centered HUD: scoring pills (blue base × red mult), weapon card + item cards in loadout row (like Balatro jokers), level badge, bounty counter, bullet icons, score threshold progress bar, tappable target portrait row with dossier modal. Uses `calculateScoringPower()` for real-time mult preview.
 - `components/screens/TitleScreen.tsx` — Main menu with animated tactical UI
 - `components/screens/LevelStartScreen.tsx` — Level "blind" reveal with threshold, bounty count, items display
 - `components/screens/BriefingScreen.tsx` — Bounty briefing with target dossier, bullets, time limit, level progress

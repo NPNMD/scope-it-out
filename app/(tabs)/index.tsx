@@ -79,7 +79,7 @@ function GameHUDOverlay() {
         </View>
         <BreathMeter scopeState={scopeState} />
       </View>
-      <View style={[styles.levelHudPosition, { top: topInset + 72, pointerEvents: 'box-none' }]}>
+      <View style={[styles.levelHudPosition, { top: topInset + 50, pointerEvents: 'box-none' }]}>
         <LevelHud />
       </View>
       <TouchControls />
@@ -172,15 +172,18 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     alignItems: 'flex-start',
   },
   topCenter: {
     alignItems: 'center',
+    flex: 1,
   },
   levelHudPosition: {
     position: 'absolute',
     left: 12,
+    right: 12,
+    alignItems: 'center',
   },
 });
 
