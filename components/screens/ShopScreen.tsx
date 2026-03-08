@@ -790,7 +790,7 @@ export default function ShopScreen() {
     generateModOfferings(currentLevel, equippedMods, 2)
   );
   const [intelOfferings, setIntelOfferings] = useState<IntelCardDefinition[]>(() =>
-    generateIntelOfferings(currentLevel, intelLevels, 1)
+    generateIntelOfferings(currentLevel, intelLevels, 2)
   );
   const [contractOfferings, setContractOfferings] = useState<ContractModifierDefinition[]>(() =>
     generateContractOfferings(currentLevel, 2)
@@ -859,7 +859,7 @@ export default function ShopScreen() {
     if (runCash < rerollCost) return;
     setOfferings(generateShopOfferings(currentLevel, ownedItems, 4));
     setModOfferings(generateModOfferings(currentLevel, equippedMods, 2));
-    setIntelOfferings(generateIntelOfferings(currentLevel, intelLevels, 1));
+    setIntelOfferings(generateIntelOfferings(currentLevel, intelLevels, 2));
     setContractOfferings(generateContractOfferings(currentLevel, 2));
     setDossierOffering(generateDossierOffering(currentLevel));
     setRerollCount(prev => prev + 1);

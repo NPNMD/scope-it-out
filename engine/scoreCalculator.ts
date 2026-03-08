@@ -487,37 +487,58 @@ export function calculateLevelScore(bountyScores: number[]): number {
   return bountyScores.reduce((sum, score) => sum + score, 0);
 }
 
-export function calculateScoringPower(
-  ownedItems: OwnedItem[],
-  equippedWeaponId: string
-): { passiveMult: number; estimatedScoreRange: string } {
-  const permanentItems = getOwnedPermanentItems(ownedItems);
+export interface ScoringPowerResult {
+  adjustedBaseCash: number;
+  flatCashBonus: number;
+  passiveMult: number;
+  estimatedBountyScore: number;
+  estimatedLevelScore: number;
+  multSources: { name: string; value: string; type: 'flat' | 'conditional' | 'xMult' }[];
+}
 
-  let passiveMult = 1.0;
-  let baseCashBoost = 0;
+export function calculateScoringPower(
+  baseCash: number,
+  bountyCount: number,
+  ownedItems: OwnedItem[],
+  crowdDensity: number
+): ScoringPowerResult {
+  const permanentItems = getOwnedPermanentItems(ownedItems);
+  const multSources: ScoringPowerResult['multSources'] = [];
+
+  let passiveMult = 0;
+  let flatCashBonus = 0;
+  let adjustedBaseCash = baseCash;
 
   for (const item of permanentItems) {
     if (item.effect.flatMult) {
       passiveMult += item.effect.flatMult;
+      multSources.push({ name: item.name, value: `+${item.effect.flatMult}x`, type: 'flat' });
     }
     if (item.effect.baseCashMult) {
-      baseCashBoost += item.effect.baseCashMult;
+      adjustedBaseCash = Math.floor(adjustedBaseCash * (1 + item.effect.baseCashMult));
     }
     if (item.effect.flatCashBonus) {
-      baseCashBoost += item.effect.flatCashBonus / 500;
+      flatCashBonus += item.effect.flatCashBonus;
+    }
+    if (item.effect.conditionalMult) {
+      multSources.push({
+        name: item.name,
+        value: `+${item.effect.conditionalMult.value}x?`,
+        type: 'conditional',
+      });
     }
   }
 
-  const { getWeaponStats } = require('./weaponSystem');
-  const weaponStats = getWeaponStats(equippedWeaponId);
-  passiveMult *= weaponStats.scoreMultiplier;
-
-  const estimatedBase = 500 * (1 + baseCashBoost);
-  const low = Math.floor(estimatedBase * passiveMult);
-  const high = Math.floor(estimatedBase * passiveMult * 2.5);
+  const totalMult = 1 + passiveMult;
+  const estimatedBountyScore = Math.floor((adjustedBaseCash + flatCashBonus) * totalMult);
+  const estimatedLevelScore = estimatedBountyScore * bountyCount;
 
   return {
+    adjustedBaseCash,
+    flatCashBonus,
     passiveMult: Math.round(passiveMult * 100) / 100,
-    estimatedScoreRange: `$${low.toLocaleString()} - $${high.toLocaleString()}`,
+    estimatedBountyScore,
+    estimatedLevelScore,
+    multSources,
   };
 }
