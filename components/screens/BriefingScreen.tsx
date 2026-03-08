@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform, Image, ScrollView }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useGameState } from '@/contexts/GameStateContext';
-import { TARGET_NAMES, TARGET_DESCRIPTORS, getTargetAsset } from '@/engine/assetRegistry';
+import { TARGET_NAMES, getTargetAsset } from '@/engine/assetRegistry';
 import {
   getOwnedConsumables,
   getOwnedPermanentItems,
@@ -81,7 +81,6 @@ export default function BriefingScreen() {
       <Text style={styles.targetCountLabel}>{allTargetIndices.length} TARGETS</Text>
       {allTargetIndices.map((tIdx, i) => {
         const tName = TARGET_NAMES[tIdx] ?? 'Unknown';
-        const tDescriptors = TARGET_DESCRIPTORS[tIdx] ?? [];
         const tPortrait = getTargetAsset(tIdx);
         return (
           <View key={`target-${tIdx}-${i}`} style={styles.dossierCard}>
@@ -99,14 +98,6 @@ export default function BriefingScreen() {
             <View style={styles.infoSection}>
               <Text style={styles.targetLabel}>TARGET {i + 1}</Text>
               <Text style={styles.targetName}>{tName}</Text>
-              <View style={styles.divider} />
-              <Text style={styles.descriptorLabel}>IDENTIFYING FEATURES</Text>
-              {tDescriptors.map((desc, j) => (
-                <View key={j} style={styles.descriptorRow}>
-                  <Text style={styles.bullet}>{'>'}</Text>
-                  <Text style={styles.descriptorText}>{desc}</Text>
-                </View>
-              ))}
             </View>
           </View>
         );
@@ -285,8 +276,6 @@ const styles = StyleSheet.create({
   portrait: {
     width: 300,
     height: 240,
-    marginLeft: 0,
-    marginTop: 0,
   },
   infoSection: {
     flex: 1,

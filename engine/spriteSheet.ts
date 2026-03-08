@@ -1,7 +1,7 @@
 import { SkImage, SkRect, rect } from '@shopify/react-native-skia';
 
-export const SPRITE_SIZE = 32;
-export const SPRITE_SCALE = 3;
+export const SPRITE_SIZE = 96;
+export const SPRITE_SCALE = 1;
 export const RENDERED_SIZE = SPRITE_SIZE * SPRITE_SCALE;
 
 export const ANIM_FPS = 4;
