@@ -35,7 +35,7 @@ const TARGET_GRAYSCALE_MATRIX = [
   0, 0, 0, 1, 0,
 ];
 
-const TARGET_SCALE_BOOST = 1.12;
+const TARGET_SCALE_BOOST = 1.0;
 
 interface NpcLayerProps {
   npcs: NPC[];
@@ -92,14 +92,22 @@ function NpcSprite({
           strokeWidth={3}
         />
       )}
-      <Image
-        image={sheet.image}
-        x={imgX}
-        y={imgY}
-        width={imgW}
-        height={imgH}
-        sampling={{ filter: FilterMode.Nearest, mipmap: MipmapMode.None }}
-      />
+      <Group
+        layer={
+          <Paint>
+            <ColorMatrix matrix={grayscaleMatrix} />
+          </Paint>
+        }
+      >
+        <Image
+          image={sheet.image}
+          x={imgX}
+          y={imgY}
+          width={imgW}
+          height={imgH}
+          sampling={{ filter: FilterMode.Nearest, mipmap: MipmapMode.None }}
+        />
+      </Group>
     </Group>
   );
 }

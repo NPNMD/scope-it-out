@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Group,
   Image,
+  Paint,
   SkImage,
   FilterMode,
   MipmapMode,
@@ -37,7 +38,13 @@ export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({
 }: EnvironmentRendererProps) {
   if (layout.useBackgroundImage && backgroundImage) {
     return (
-      <Group>
+      <Group
+        layer={
+          <Paint>
+            <ColorMatrix matrix={GRAYSCALE_MATRIX} />
+          </Paint>
+        }
+      >
         <Image
           image={backgroundImage}
           x={0}
@@ -46,7 +53,6 @@ export const EnvironmentRenderer = React.memo(function EnvironmentRenderer({
           height={layout.worldHeight}
           sampling={LINEAR_SAMPLING}
         />
-
       </Group>
     );
   }
