@@ -18,10 +18,13 @@ Key architectural patterns and design decisions include:
 - **Input System:** An abstract input system (`InputContext`) handles touch (PanResponder), web keyboard/mouse, and WASD panning.
 - **Game State Management:** A comprehensive `GameStateContext` manages the game's state machine, including level/bounty phases, item management, card systems, and scoring.
 - **Balatro-inspired Systems:**
-    - **Scoring:** Base Cash × Multiplier with Balatro-style score animations, managed by `scoreCalculator.ts`.
-    - **Card System:** Four types of cards (Weapon Mods, Intel Cards, Contract Modifiers, Dossiers) provide roguelite progression and strategic depth, influencing gameplay and character abilities.
+    - **Scoring:** Base Cash × (1 + additiveMults) × xMultProduct with Balatro-style score animations, managed by `scoreCalculator.ts`. Headshots give 1.5x base cash bonus.
+    - **Card System:** Five types of cards: Weapon Mods (30), Intel Cards (15), Contract Modifiers (15), Dossiers (15), and Gunsmith Cards (10, Tarot-like consumables). 85 total cards.
     - **Item System:** 23 unique items across 5 categories (Multiplier, Resource, Scope, Score, Consumable) modify game mechanics and are managed via `itemSystem.ts`.
     - **Weapon System:** 10 weapons across 4 classes with distinct stats, affecting scope physics and scoring.
+    - **Weapon Parts System:** 5 upgradeable parts per weapon (Scope, Stock, Barrel, Grip, Magazine), levels 1-5. Gunsmith cards upgrade parts. Managed by `engine/weaponParts.ts`.
+    - **Hit Zones:** NPCs have head (top 25%) and body (bottom 75%) hit zones. Headshots give higher score multiplier.
+    - **Sway System:** Vertical sway (breathing, sine wave) and horizontal sway (drift, Perlin noise) with separate multipliers. Stock upgrades reduce vertical, grip upgrades reduce horizontal.
 - **Asset Pipeline:** All game assets are pre-generated (e.g., NPC sprites via RetroDiffusion API) and bundled as static PNGs.
 - **Performance:** A 60fps requestAnimationFrame loop drives the game. `WithSkiaWeb` and `React.lazy()` are used for web builds to defer Skia imports until CanvasKit is loaded.
 

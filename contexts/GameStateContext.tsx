@@ -18,6 +18,13 @@ import {
   getWeaponStats,
 } from '@/engine/weaponSystem';
 import {
+  WeaponPartType,
+  WeaponPartsState,
+  upgradeWeaponPart as upgradeWeaponPartFn,
+  getWeaponPartsForWeapon,
+  canUpgradePart,
+} from '@/engine/weaponParts';
+import {
   BountyPerformance,
   ScoreBreakdown,
   calculateBountyScore,
@@ -29,11 +36,13 @@ import {
   IntelCardDefinition,
   ContractModifierDefinition,
   DossierDefinition,
+  GunsmithCardDefinition,
   getModDefinition,
   getModSellPrice,
   MAX_WEAPON_MOD_SLOTS,
   getAnyCardDefinition,
 } from '@/engine/cardSystem';
+import { WEAPON_PART_TYPES } from '@/engine/weaponParts';
 
 export type GamePhase =
   | 'menu'
@@ -135,6 +144,9 @@ interface GameState {
   civiliansKilled: number;
   targetsKilledInBounty: number;
   killedTargetIndices: number[];
+  headshotCount: number;
+  lastBountyHeadshot: boolean;
+  weaponParts: WeaponPartsState;
 }
 
 interface GameStateContextValue extends GameState {
@@ -153,6 +165,7 @@ interface GameStateContextValue extends GameState {
   startBounty: () => void;
   fireBullet: () => number;
   recordTargetKill: (targetSpriteIndex?: number) => void;
+  recordHeadshot: () => void;
   completeBounty: (timeElapsed: number, shotsFired: number, civiliansKilled: number) => void;
   failBounty: (reason: 'noAmmo' | 'timeout', timeElapsed: number, shotsFired: number, civiliansKilled: number) => void;
   nextBounty: () => void;
@@ -166,6 +179,8 @@ interface GameStateContextValue extends GameState {
   buyIntelCard: (intel: IntelCardDefinition) => boolean;
   buyContractModifier: (contract: ContractModifierDefinition) => boolean;
   buyDossier: (dossier: DossierDefinition) => boolean;
+  buyGunsmith: (gunsmith: GunsmithCardDefinition) => boolean;
+  upgradeWeaponPart: (partType: WeaponPartType) => boolean;
   exitShop: () => void;
   returnToMenu: () => void;
   openSettings: () => void;
@@ -215,6 +230,9 @@ function createInitialState(): GameState {
     civiliansKilled: 0,
     targetsKilledInBounty: 0,
     killedTargetIndices: [],
+    headshotCount: 0,
+    lastBountyHeadshot: false,
+    weaponParts: {},
   };
 }
 
@@ -285,6 +303,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       civiliansKilled: 0,
       targetsKilledInBounty: 0,
       killedTargetIndices: [],
+      lastBountyHeadshot: false,
       timeRemaining: prev.activeContracts.includes('contract-adrenaline')
         ? 20
         : prev.activeContracts.includes('contract-time-pressure')
@@ -319,6 +338,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const recordHeadshot = useCallback(() => {
+    setState(prev => ({
+      ...prev,
+      headshotCount: prev.headshotCount + 1,
+      lastBountyHeadshot: true,
+    }));
+  }, []);
+
   const completeBounty = useCallback((
     timeElapsed: number,
     shotsFired: number,
@@ -329,6 +356,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
       const performance: BountyPerformance = {
         targetKilled: true,
+        isHeadshot: prev.lastBountyHeadshot,
         shotsFired,
         civiliansKilled,
         timeElapsed,
@@ -337,6 +365,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         consecutiveKills: prev.consecutiveKills + 1,
         targetsKilled: prev.targetsKilledInBounty || 1,
         bulletsRemaining: prev.bulletsRemaining,
+        headshotCount: prev.headshotCount,
       };
 
       const scoreBreakdown = calculateBountyScore(
@@ -399,6 +428,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
       const performance: BountyPerformance = {
         targetKilled: false,
+        isHeadshot: false,
         shotsFired,
         civiliansKilled,
         timeElapsed,
@@ -752,6 +782,55 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     return success;
   }, []);
 
+  const buyGunsmith = useCallback((gunsmith: GunsmithCardDefinition): boolean => {
+    let success = false;
+    setState(prev => {
+      if (prev.runCash < gunsmith.cost) return prev;
+
+      let newWeaponParts = { ...prev.weaponParts };
+      const { effect } = gunsmith;
+
+      if (effect.allParts) {
+        for (const pt of WEAPON_PART_TYPES) {
+          newWeaponParts = upgradeWeaponPartFn(newWeaponParts, prev.equippedWeaponId, pt, effect.levels);
+        }
+      } else if (effect.randomPart) {
+        const parts = getWeaponPartsForWeapon(newWeaponParts, prev.equippedWeaponId);
+        const upgradeable = WEAPON_PART_TYPES.filter(pt => canUpgradePart(parts, pt));
+        if (upgradeable.length === 0) return prev;
+        const randomPt = upgradeable[Math.floor(Math.random() * upgradeable.length)];
+        newWeaponParts = upgradeWeaponPartFn(newWeaponParts, prev.equippedWeaponId, randomPt, effect.levels);
+      } else if (effect.partType) {
+        const parts = getWeaponPartsForWeapon(newWeaponParts, prev.equippedWeaponId);
+        if (!canUpgradePart(parts, effect.partType)) return prev;
+        newWeaponParts = upgradeWeaponPartFn(newWeaponParts, prev.equippedWeaponId, effect.partType, effect.levels);
+      }
+
+      success = true;
+      return {
+        ...prev,
+        runCash: prev.runCash - gunsmith.cost,
+        weaponParts: newWeaponParts,
+        discoveredCards: discoverCard(gunsmith.id, prev),
+      };
+    });
+    return success;
+  }, []);
+
+  const upgradeWeaponPart = useCallback((partType: WeaponPartType): boolean => {
+    let success = false;
+    setState(prev => {
+      const parts = getWeaponPartsForWeapon(prev.weaponParts, prev.equippedWeaponId);
+      if (!canUpgradePart(parts, partType)) return prev;
+      success = true;
+      return {
+        ...prev,
+        weaponParts: upgradeWeaponPartFn(prev.weaponParts, prev.equippedWeaponId, partType),
+      };
+    });
+    return success;
+  }, []);
+
   const exitShop = useCallback(() => {
     setState(prev => {
       const nextLevel = prev.currentLevel + 1;
@@ -809,6 +888,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       startBounty,
       fireBullet,
       recordTargetKill,
+      recordHeadshot,
       completeBounty,
       failBounty,
       nextBounty,
@@ -822,6 +902,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       buyIntelCard,
       buyContractModifier,
       buyDossier,
+      buyGunsmith,
+      upgradeWeaponPart,
       exitShop,
       returnToMenu,
       openSettings,
@@ -838,6 +920,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     startBounty,
     fireBullet,
     recordTargetKill,
+    recordHeadshot,
     completeBounty,
     failBounty,
     nextBounty,
@@ -851,6 +934,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     buyIntelCard,
     buyContractModifier,
     buyDossier,
+    buyGunsmith,
+    upgradeWeaponPart,
     exitShop,
     returnToMenu,
     openSettings,

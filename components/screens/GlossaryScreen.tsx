@@ -21,6 +21,7 @@ import {
   INTEL_CARD_CATALOG,
   CONTRACT_MODIFIER_CATALOG,
   DOSSIER_CATALOG,
+  GUNSMITH_CARD_CATALOG,
   CARD_TYPE_COLORS,
   RARITY_COLORS,
   AnyCardDefinition,
@@ -28,6 +29,7 @@ import {
   IntelCardDefinition,
   ContractModifierDefinition,
   DossierDefinition,
+  GunsmithCardDefinition,
 } from '@/engine/cardSystem';
 import { ITEM_CATALOG, ItemDefinition } from '@/engine/itemSystem';
 import { WEAPON_CATALOG, WeaponDefinition, WEAPON_CLASS_COLORS, WEAPON_CLASS_LABELS } from '@/engine/weaponSystem';
@@ -35,10 +37,11 @@ import { WEAPON_CATALOG, WeaponDefinition, WEAPON_CLASS_COLORS, WEAPON_CLASS_LAB
 const { width: SCREEN_W } = Dimensions.get('window');
 const GRID_CARD_SIZE = Math.min((SCREEN_W - 60) / 3, 110);
 
-type TabKey = 'mods' | 'intel' | 'contracts' | 'dossiers' | 'items' | 'weapons';
+type TabKey = 'mods' | 'intel' | 'contracts' | 'dossiers' | 'gunsmith' | 'items' | 'weapons';
 
 const TABS: { key: TabKey; label: string; color: string }[] = [
   { key: 'mods', label: 'MODS', color: CARD_TYPE_COLORS.weaponMod },
+  { key: 'gunsmith', label: 'GUNSMITH', color: CARD_TYPE_COLORS.gunsmith },
   { key: 'intel', label: 'INTEL', color: CARD_TYPE_COLORS.intel },
   { key: 'contracts', label: 'CONTRACTS', color: CARD_TYPE_COLORS.contract },
   { key: 'dossiers', label: 'DOSSIERS', color: CARD_TYPE_COLORS.dossier },
@@ -201,6 +204,7 @@ export default function GlossaryScreen() {
   };
 
   const modCounts = getCounts(WEAPON_MOD_CATALOG.map(m => m.id));
+  const gunsmithCounts = getCounts(GUNSMITH_CARD_CATALOG.map(g => g.id));
   const intelCounts = getCounts(INTEL_CARD_CATALOG.map(i => i.id));
   const contractCounts = getCounts(CONTRACT_MODIFIER_CATALOG.map(c => c.id));
   const dossierCounts = getCounts(DOSSIER_CATALOG.map(d => d.id));
@@ -209,6 +213,7 @@ export default function GlossaryScreen() {
 
   const countMap: Record<TabKey, { found: number; total: number }> = {
     mods: modCounts,
+    gunsmith: gunsmithCounts,
     intel: intelCounts,
     contracts: contractCounts,
     dossiers: dossierCounts,
@@ -278,6 +283,21 @@ export default function GlossaryScreen() {
               color={CARD_TYPE_COLORS.weaponMod}
               index={i}
               onPress={() => handleCardPress(mod.name, mod.description, mod.icon, CARD_TYPE_COLORS.weaponMod, getModDetails(mod), discoveredSet.has(mod.id))}
+            />
+          ))}
+          {activeTab === 'gunsmith' && GUNSMITH_CARD_CATALOG.map((gs, i) => (
+            <CardGridItem
+              key={gs.id}
+              icon={gs.icon}
+              name={gs.name}
+              discovered={discoveredSet.has(gs.id)}
+              color={CARD_TYPE_COLORS.gunsmith}
+              index={i}
+              onPress={() => handleCardPress(gs.name, gs.description, gs.icon, CARD_TYPE_COLORS.gunsmith, [
+                gs.effectLabel,
+                `Rarity: ${gs.rarity.toUpperCase()}`,
+                `Cost: $${gs.cost}`,
+              ], discoveredSet.has(gs.id))}
             />
           ))}
           {activeTab === 'intel' && INTEL_CARD_CATALOG.map((intel, i) => (

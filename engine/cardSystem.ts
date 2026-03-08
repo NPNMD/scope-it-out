@@ -1,4 +1,4 @@
-export type CardType = 'weaponMod' | 'intel' | 'contract' | 'dossier';
+export type CardType = 'weaponMod' | 'intel' | 'contract' | 'dossier' | 'gunsmith';
 
 export interface WeaponModEffect {
   flatMult?: number;
@@ -843,13 +843,146 @@ export const DOSSIER_CATALOG: DossierDefinition[] = [
   },
 ];
 
-export type AnyCardDefinition = WeaponModDefinition | IntelCardDefinition | ContractModifierDefinition | DossierDefinition;
+import { WeaponPartType, WEAPON_PART_TYPES, MAX_PART_LEVEL } from './weaponParts';
+
+export interface GunsmithCardDefinition {
+  id: string;
+  name: string;
+  description: string;
+  cardType: 'gunsmith';
+  cost: number;
+  icon: string;
+  rarity: 'common' | 'uncommon' | 'rare';
+  effect: {
+    partType?: WeaponPartType;
+    levels: number;
+    allParts?: boolean;
+    randomPart?: boolean;
+  };
+  effectLabel: string;
+}
+
+export const GUNSMITH_CARD_CATALOG: GunsmithCardDefinition[] = [
+  {
+    id: 'gunsmith-scope-calibration',
+    name: 'Scope Calibration',
+    description: 'Fine-tune your optics for sharper sight.',
+    cardType: 'gunsmith',
+    cost: 400,
+    icon: 'gunsmith-scope-calibration',
+    rarity: 'common',
+    effect: { partType: 'scope', levels: 1 },
+    effectLabel: '+1 Scope',
+  },
+  {
+    id: 'gunsmith-stock-reinforcement',
+    name: 'Stock Reinforcement',
+    description: 'Reinforce the stock for steadier aim.',
+    cardType: 'gunsmith',
+    cost: 350,
+    icon: 'gunsmith-stock-reinforcement',
+    rarity: 'common',
+    effect: { partType: 'stock', levels: 1 },
+    effectLabel: '+1 Stock',
+  },
+  {
+    id: 'gunsmith-barrel-rifling',
+    name: 'Barrel Rifling',
+    description: 'Precision-cut grooves for lethal accuracy.',
+    cardType: 'gunsmith',
+    cost: 450,
+    icon: 'gunsmith-barrel-rifling',
+    rarity: 'common',
+    effect: { partType: 'barrel', levels: 1 },
+    effectLabel: '+1 Barrel',
+  },
+  {
+    id: 'gunsmith-grip-wrap',
+    name: 'Grip Wrap',
+    description: 'Tactical wrapping for iron control.',
+    cardType: 'gunsmith',
+    cost: 350,
+    icon: 'gunsmith-grip-wrap',
+    rarity: 'common',
+    effect: { partType: 'grip', levels: 1 },
+    effectLabel: '+1 Grip',
+  },
+  {
+    id: 'gunsmith-mag-extension',
+    name: 'Mag Extension',
+    description: 'More rounds in the chamber.',
+    cardType: 'gunsmith',
+    cost: 300,
+    icon: 'gunsmith-mag-extension',
+    rarity: 'common',
+    effect: { partType: 'magazine', levels: 1 },
+    effectLabel: '+1 Magazine',
+  },
+  {
+    id: 'gunsmith-precision-toolkit',
+    name: 'Precision Toolkit',
+    description: 'Upgrade a random component. Cheap thrills.',
+    cardType: 'gunsmith',
+    cost: 200,
+    icon: 'gunsmith-precision-toolkit',
+    rarity: 'common',
+    effect: { randomPart: true, levels: 1 },
+    effectLabel: '+1 Random Part',
+  },
+  {
+    id: 'gunsmith-master-gunsmith',
+    name: 'Master Gunsmith',
+    description: 'A true artisan upgrades everything.',
+    cardType: 'gunsmith',
+    cost: 1500,
+    icon: 'gunsmith-master-gunsmith',
+    rarity: 'rare',
+    effect: { allParts: true, levels: 1 },
+    effectLabel: '+1 All Parts',
+  },
+  {
+    id: 'gunsmith-scope-overhaul',
+    name: 'Scope Overhaul',
+    description: 'Military-grade lens replacement.',
+    cardType: 'gunsmith',
+    cost: 800,
+    icon: 'gunsmith-scope-overhaul',
+    rarity: 'rare',
+    effect: { partType: 'scope', levels: 2 },
+    effectLabel: '+2 Scope',
+  },
+  {
+    id: 'gunsmith-full-stock-kit',
+    name: 'Full Stock Kit',
+    description: 'Complete stock overhaul. Rock solid.',
+    cardType: 'gunsmith',
+    cost: 700,
+    icon: 'gunsmith-full-stock-kit',
+    rarity: 'rare',
+    effect: { partType: 'stock', levels: 2 },
+    effectLabel: '+2 Stock',
+  },
+  {
+    id: 'gunsmith-competition-barrel',
+    name: 'Competition Barrel',
+    description: 'Tournament-grade precision engineering.',
+    cardType: 'gunsmith',
+    cost: 900,
+    icon: 'gunsmith-competition-barrel',
+    rarity: 'rare',
+    effect: { partType: 'barrel', levels: 2 },
+    effectLabel: '+2 Barrel',
+  },
+];
+
+export type AnyCardDefinition = WeaponModDefinition | IntelCardDefinition | ContractModifierDefinition | DossierDefinition | GunsmithCardDefinition;
 
 export const ALL_CARDS: AnyCardDefinition[] = [
   ...WEAPON_MOD_CATALOG,
   ...INTEL_CARD_CATALOG,
   ...CONTRACT_MODIFIER_CATALOG,
   ...DOSSIER_CATALOG,
+  ...GUNSMITH_CARD_CATALOG,
 ];
 
 export function getModDefinition(id: string): WeaponModDefinition | undefined {
@@ -1041,11 +1174,65 @@ export function getModSellPrice(mod: WeaponModDefinition): number {
   return Math.floor(mod.cost * 0.5);
 }
 
+export function getGunsmithDefinition(id: string): GunsmithCardDefinition | undefined {
+  return GUNSMITH_CARD_CATALOG.find((g) => g.id === id);
+}
+
+export function generateGunsmithOfferings(
+  level: number,
+  weaponParts: Record<string, Record<WeaponPartType, number>>,
+  weaponId: string,
+  count: number = 2
+): GunsmithCardDefinition[] {
+  const parts = weaponParts[weaponId] ?? { scope: 0, stock: 0, barrel: 0, grip: 0, magazine: 0 };
+
+  const available = GUNSMITH_CARD_CATALOG.filter((card) => {
+    if (card.effect.allParts) {
+      return WEAPON_PART_TYPES.some(pt => parts[pt] < MAX_PART_LEVEL);
+    }
+    if (card.effect.randomPart) {
+      return WEAPON_PART_TYPES.some(pt => parts[pt] < MAX_PART_LEVEL);
+    }
+    if (card.effect.partType) {
+      return parts[card.effect.partType] + card.effect.levels <= MAX_PART_LEVEL;
+    }
+    return true;
+  });
+
+  if (available.length === 0) return [];
+
+  const weighted = available.map((card) => {
+    let weight = 1;
+    if (card.rarity === 'common') weight += 1.5;
+    if (card.rarity === 'rare' && level >= 4) weight += 1;
+    if (card.rarity === 'rare' && level < 4) weight *= 0.3;
+    return { card, weight };
+  });
+
+  const selected: GunsmithCardDefinition[] = [];
+  const pool = [...weighted];
+
+  while (selected.length < count && pool.length > 0) {
+    const totalWeight = pool.reduce((sum, w) => sum + w.weight, 0);
+    let roll = Math.random() * totalWeight;
+    let idx = 0;
+    for (let i = 0; i < pool.length; i++) {
+      roll -= pool[i].weight;
+      if (roll <= 0) { idx = i; break; }
+    }
+    selected.push(pool[idx].card);
+    pool.splice(idx, 1);
+  }
+
+  return selected;
+}
+
 export const CARD_TYPE_COLORS: Record<CardType, string> = {
   weaponMod: '#E8921E',
   intel: '#2E9AFE',
   contract: '#9B59B6',
   dossier: '#F1C40F',
+  gunsmith: '#2ECC71',
 };
 
 export const CARD_TYPE_LABELS: Record<CardType, string> = {
@@ -1053,6 +1240,7 @@ export const CARD_TYPE_LABELS: Record<CardType, string> = {
   intel: 'INTEL',
   contract: 'CONTRACT',
   dossier: 'DOSSIER',
+  gunsmith: 'GUNSMITH',
 };
 
 export const RARITY_COLORS: Record<string, string> = {

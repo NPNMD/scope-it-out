@@ -112,8 +112,44 @@ export default function BountyResultScreen() {
     transform: [{ scale: buttonScale.value }],
   }));
 
+  const headshotScale = useSharedValue(0);
+  const headshotGlow = useSharedValue(0);
+  const headshotRotate = useSharedValue(-10);
+
+  useEffect(() => {
+    if (showDetails && currentBountyResult?.isHeadshot) {
+      headshotScale.value = withDelay(200, withSequence(
+        withSpring(1.3, { damping: 6, stiffness: 300 }),
+        withSpring(1, { damping: 10 })
+      ));
+      headshotRotate.value = withDelay(200, withSequence(
+        withTiming(3, { duration: 100 }),
+        withTiming(-3, { duration: 100 }),
+        withTiming(0, { duration: 150 })
+      ));
+      headshotGlow.value = withDelay(300, withSequence(
+        withTiming(1, { duration: 200 }),
+        withTiming(0.4, { duration: 300 }),
+        withTiming(0.8, { duration: 300 }),
+      ));
+    }
+  }, [showDetails]);
+
+  const headshotAnimStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scale: headshotScale.value },
+      { rotate: `${headshotRotate.value}deg` },
+    ],
+    opacity: headshotScale.value > 0 ? 1 : 0,
+  }));
+
+  const headshotGlowStyle = useAnimatedStyle(() => ({
+    opacity: headshotGlow.value,
+  }));
+
   if (!currentBountyResult) return null;
 
+  const isHeadshot = currentBountyResult?.isHeadshot ?? false;
   const outcomeText = targetKilled ? 'TARGET ELIMINATED' : 'TARGET ESCAPED';
   const outcomeColor = targetKilled ? GameColors.cashGreen : GameColors.accentRed;
   const outcomeIcon = targetKilled ? 'checkmark-circle' : 'close-circle';
@@ -166,6 +202,13 @@ export default function BountyResultScreen() {
               <Ionicons name={outcomeIcon as any} size={36} color={outcomeColor} />
             </View>
             <Text style={[styles.outcomeText, { color: outcomeColor }]}>{outcomeText}</Text>
+            {isHeadshot && (
+              <Animated.View style={[styles.headshotBadge, headshotAnimStyle]}>
+                <Animated.View style={[styles.headshotGlow, headshotGlowStyle]} />
+                <MaterialCommunityIcons name="crosshairs-gps" size={16} color="#FF2244" />
+                <Text style={styles.headshotText}>HEADSHOT</Text>
+              </Animated.View>
+            )}
             <Text style={styles.bountyLabel}>
               Bounty {currentBountyIndex + 1} of {totalBounties}
             </Text>
@@ -343,6 +386,35 @@ const styles = StyleSheet.create({
     fontFamily: PIXEL_FONT,
     letterSpacing: 2,
     marginBottom: 4,
+  },
+  headshotBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255, 34, 68, 0.2)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 34, 68, 0.6)',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 14,
+    marginTop: 6,
+    marginBottom: 4,
+    overflow: 'hidden',
+  },
+  headshotGlow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 34, 68, 0.15)',
+    borderRadius: 14,
+  },
+  headshotText: {
+    color: '#FF2244',
+    fontSize: 10,
+    fontFamily: PIXEL_FONT,
+    letterSpacing: 3,
   },
   bountyLabel: {
     color: GameColors.textMuted,

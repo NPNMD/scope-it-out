@@ -97,7 +97,7 @@ export function processHitEffect(
   hitResult: HitResult,
   crosshairWorld: Vec2,
 ): { splat: SplatDecal | null; shake: ScreenShake | null } {
-  if (hitResult.type === 'target' && hitResult.npc) {
+  if ((hitResult.type === 'headshot' || hitResult.type === 'bodyshot') && hitResult.npc) {
     const npc = hitResult.npc;
     npc.isGrayscale = false;
     npc.isAlive = false;
@@ -107,7 +107,7 @@ export function processHitEffect(
 
     return {
       splat: createSplatDecal({ x: npc.x, y: npc.y }, true),
-      shake: createScreenShake(5, 0.15),
+      shake: createScreenShake(hitResult.type === 'headshot' ? 7 : 5, hitResult.type === 'headshot' ? 0.2 : 0.15),
     };
   }
 

@@ -54,16 +54,19 @@ import {
   IntelCardDefinition,
   ContractModifierDefinition,
   DossierDefinition,
+  GunsmithCardDefinition,
   generateModOfferings,
   generateIntelOfferings,
   generateContractOfferings,
   generateDossierOffering,
+  generateGunsmithOfferings,
   getModDefinition,
   getModSellPrice,
   MAX_WEAPON_MOD_SLOTS,
   CARD_TYPE_COLORS,
   RARITY_COLORS,
 } from '@/engine/cardSystem';
+import { getWeaponPartsForWeapon, WEAPON_PART_CONFIGS, WEAPON_PART_TYPES } from '@/engine/weaponParts';
 import { CARD_ICON_MAP } from '@/constants/iconMap';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
@@ -600,6 +603,51 @@ const spStyles = StyleSheet.create({
   },
 });
 
+const gsOverviewStyles = StyleSheet.create({
+  container: {
+    backgroundColor: 'rgba(46, 204, 113, 0.06)',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(46, 204, 113, 0.15)',
+    padding: 12,
+    marginBottom: 12,
+    gap: 6,
+  },
+  partRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  partName: {
+    width: 50,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 1,
+  },
+  barTrack: {
+    flexDirection: 'row',
+    gap: 2,
+    flex: 1,
+  },
+  barSeg: {
+    flex: 1,
+    height: 6,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  barSegFilled: {
+    backgroundColor: '#2ECC71',
+  },
+  lvlText: {
+    width: 28,
+    fontSize: 6,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    textAlign: 'right',
+  },
+});
+
 function ModCard({
   mod,
   canAfford,
@@ -699,7 +747,7 @@ function GenericCardShop({
   description: string;
   icon: string;
   cost: number;
-  cardType: 'intel' | 'contract' | 'dossier';
+  cardType: 'intel' | 'contract' | 'dossier' | 'gunsmith';
   effectLabel: string;
   canAfford: boolean;
   onBuy: () => void;
@@ -709,7 +757,7 @@ function GenericCardShop({
   const iconSource = CARD_ICON_MAP[icon];
   const color = CARD_TYPE_COLORS[cardType];
 
-  const typeLabels = { intel: 'INTEL', contract: 'CONTRACT', dossier: 'DOSSIER' };
+  const typeLabels: Record<string, string> = { intel: 'INTEL', contract: 'CONTRACT', dossier: 'DOSSIER', gunsmith: 'GUNSMITH' };
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -728,6 +776,7 @@ function GenericCardShop({
           <Text style={styles.cardCategoryText}>{typeLabels[cardType]}</Text>
           {cardType === 'dossier' && <Text style={styles.cardDurationTag}>RARE</Text>}
           {cardType === 'contract' && <Text style={styles.cardDurationTag}>1x USE</Text>}
+          {cardType === 'gunsmith' && <Text style={styles.cardDurationTag}>CRAFT</Text>}
         </View>
         <View style={styles.cardBody}>
           {iconSource ? (
@@ -776,6 +825,8 @@ export default function ShopScreen() {
     buyIntelCard,
     buyContractModifier,
     buyDossier,
+    buyGunsmith,
+    weaponParts,
     exitShop,
   } = useGameState();
 
@@ -797,6 +848,9 @@ export default function ShopScreen() {
   );
   const [dossierOffering, setDossierOffering] = useState<DossierDefinition | null>(() =>
     generateDossierOffering(currentLevel)
+  );
+  const [gunsmithOfferings, setGunsmithOfferings] = useState<GunsmithCardDefinition[]>(() =>
+    generateGunsmithOfferings(currentLevel, weaponParts, equippedWeaponId, 2)
   );
 
   const currentWeapon = getWeaponDefinition(equippedWeaponId);
@@ -851,6 +905,13 @@ export default function ShopScreen() {
     }
   }, [buyDossier]);
 
+  const handleBuyGunsmith = useCallback((gunsmith: GunsmithCardDefinition) => {
+    const success = buyGunsmith(gunsmith);
+    if (success) {
+      setGunsmithOfferings(prev => prev.filter(g => g.id !== gunsmith.id));
+    }
+  }, [buyGunsmith]);
+
   const handleSell = useCallback((definitionId: string) => {
     sellItem(definitionId);
   }, [sellItem]);
@@ -862,8 +923,9 @@ export default function ShopScreen() {
     setIntelOfferings(generateIntelOfferings(currentLevel, intelLevels, 2));
     setContractOfferings(generateContractOfferings(currentLevel, 2));
     setDossierOffering(generateDossierOffering(currentLevel));
+    setGunsmithOfferings(generateGunsmithOfferings(currentLevel, weaponParts, equippedWeaponId, 2));
     setRerollCount(prev => prev + 1);
-  }, [currentLevel, ownedItems, equippedMods, intelLevels, rerollCost, runCash]);
+  }, [currentLevel, ownedItems, equippedMods, intelLevels, rerollCost, runCash, weaponParts, equippedWeaponId]);
 
   return (
     <View style={styles.container}>
@@ -988,6 +1050,71 @@ export default function ShopScreen() {
                   index={idx}
                 />
               ))}
+            </View>
+          </>
+        )}
+
+        {gunsmithOfferings.length > 0 && (
+          <>
+            <View style={styles.divider} />
+            <View style={styles.weaponSectionHeader}>
+              <MaterialCommunityIcons name="hammer-wrench" size={18} color={CARD_TYPE_COLORS.gunsmith} />
+              <Text style={[styles.weaponSectionTitle, { color: CARD_TYPE_COLORS.gunsmith }]}>GUNSMITH</Text>
+            </View>
+
+            <Animated.View entering={FadeInDown.delay(50).duration(300)} style={gsOverviewStyles.container}>
+              {(() => {
+                const parts = getWeaponPartsForWeapon(weaponParts, equippedWeaponId);
+                return WEAPON_PART_TYPES.map((pt) => {
+                  const level = parts[pt];
+                  const config = WEAPON_PART_CONFIGS[pt];
+                  return (
+                    <View key={pt} style={gsOverviewStyles.partRow}>
+                      <Text style={gsOverviewStyles.partName}>{config.label.toUpperCase()}</Text>
+                      <View style={gsOverviewStyles.barTrack}>
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <View
+                            key={i}
+                            style={[
+                              gsOverviewStyles.barSeg,
+                              i < level && gsOverviewStyles.barSegFilled,
+                            ]}
+                          />
+                        ))}
+                      </View>
+                      <Text style={[gsOverviewStyles.lvlText, level > 0 && { color: CARD_TYPE_COLORS.gunsmith }]}>
+                        LV.{level}
+                      </Text>
+                    </View>
+                  );
+                });
+              })()}
+            </Animated.View>
+
+            <View style={styles.offeringsGrid}>
+              {gunsmithOfferings.map((gs, idx) => {
+                const parts = getWeaponPartsForWeapon(weaponParts, equippedWeaponId);
+                let partLabel = '';
+                if (gs.effect.partType) {
+                  const cfg = WEAPON_PART_CONFIGS[gs.effect.partType];
+                  const curLvl = parts[gs.effect.partType];
+                  partLabel = `${cfg.label}: Lv.${curLvl} → Lv.${Math.min(curLvl + gs.effect.levels, 5)}`;
+                }
+                return (
+                  <GenericCardShop
+                    key={gs.id}
+                    name={gs.name}
+                    description={gs.description}
+                    icon={gs.icon}
+                    cost={gs.cost}
+                    cardType="gunsmith"
+                    effectLabel={partLabel || gs.effectLabel}
+                    canAfford={runCash >= gs.cost}
+                    onBuy={() => handleBuyGunsmith(gs)}
+                    index={idx}
+                  />
+                );
+              })}
             </View>
           </>
         )}

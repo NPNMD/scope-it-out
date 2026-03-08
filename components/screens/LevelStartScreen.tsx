@@ -20,6 +20,7 @@ import { OwnedItem, getOwnedPermanentItems, getOwnedConsumables, ItemDefinition 
 import { getWeaponDefinition } from '@/engine/weaponSystem';
 import { getLocation } from '@/engine/locationManager';
 import { calculateScoringPower } from '@/engine/scoreCalculator';
+import { getWeaponPartsForWeapon, WEAPON_PART_CONFIGS, WEAPON_PART_TYPES, MAX_PART_LEVEL, WeaponPartType } from '@/engine/weaponParts';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -288,6 +289,103 @@ function StatRow({ label, value, delay, color }: { label: string; value: string;
   );
 }
 
+const PART_ICONS: Record<WeaponPartType, string> = {
+  scope: 'telescope',
+  stock: 'arrow-collapse-vertical',
+  barrel: 'pipe',
+  grip: 'hand-back-left',
+  magazine: 'ammunition',
+};
+
+function WeaponPartsDisplay({ weaponParts, equippedWeaponId }: { weaponParts: any; equippedWeaponId: string }) {
+  const parts = getWeaponPartsForWeapon(weaponParts, equippedWeaponId);
+  const hasAnyUpgrade = WEAPON_PART_TYPES.some(pt => parts[pt] > 0);
+  if (!hasAnyUpgrade) return null;
+
+  return (
+    <View style={partsStyles.container}>
+      <Text style={partsStyles.label}>WEAPON PARTS</Text>
+      <View style={partsStyles.row}>
+        {WEAPON_PART_TYPES.map((pt) => {
+          const level = parts[pt];
+          const config = WEAPON_PART_CONFIGS[pt];
+          return (
+            <View key={pt} style={partsStyles.partItem}>
+              <MaterialCommunityIcons
+                name={PART_ICONS[pt] as any}
+                size={12}
+                color={level > 0 ? '#2ECC71' : GameColors.textMuted}
+              />
+              <View style={partsStyles.barTrack}>
+                {Array.from({ length: MAX_PART_LEVEL }).map((_, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      partsStyles.barSegment,
+                      i < level && partsStyles.barSegmentFilled,
+                    ]}
+                  />
+                ))}
+              </View>
+              <Text style={[partsStyles.partLabel, level > 0 && { color: '#2ECC71' }]}>
+                {config.label.substring(0, 3).toUpperCase()}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const partsStyles = StyleSheet.create({
+  container: {
+    alignItems: 'center',
+    marginTop: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    backgroundColor: 'rgba(46, 204, 113, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(46, 204, 113, 0.15)',
+  },
+  label: {
+    fontSize: 5,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 2,
+    marginBottom: 6,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  partItem: {
+    alignItems: 'center',
+    gap: 3,
+  },
+  barTrack: {
+    flexDirection: 'row',
+    gap: 1,
+  },
+  barSegment: {
+    width: 4,
+    height: 6,
+    borderRadius: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  barSegmentFilled: {
+    backgroundColor: '#2ECC71',
+  },
+  partLabel: {
+    fontSize: 4,
+    fontFamily: PIXEL_FONT,
+    color: GameColors.textMuted,
+    letterSpacing: 0.5,
+  },
+});
+
 export default function LevelStartScreen() {
   const {
     currentLevel,
@@ -297,6 +395,7 @@ export default function LevelStartScreen() {
     equippedWeaponId,
     effectiveBulletsPerBounty,
     effectiveBountyCount,
+    weaponParts,
     startLevel,
   } = useGameState();
 
@@ -491,6 +590,7 @@ export default function LevelStartScreen() {
                 ))}
               </View>
             )}
+            <WeaponPartsDisplay weaponParts={weaponParts} equippedWeaponId={equippedWeaponId} />
           </View>
         )}
 

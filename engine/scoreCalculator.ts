@@ -13,6 +13,7 @@ import {
 
 export interface BountyPerformance {
   targetKilled: boolean;
+  isHeadshot: boolean;
   shotsFired: number;
   timeElapsed: number;
   timeLimit: number;
@@ -21,6 +22,7 @@ export interface BountyPerformance {
   crowdDensity: number;
   targetsKilled?: number;
   bulletsRemaining?: number;
+  headshotCount?: number;
 }
 
 export interface ScoreBreakdown {
@@ -33,6 +35,8 @@ export interface ScoreBreakdown {
   totalMult: number;
   bountyScore: number;
   bonuses: string[];
+  isHeadshot: boolean;
+  headshotCount: number;
 }
 
 export function calculateBountyScore(
@@ -63,6 +67,8 @@ export function calculateBountyScore(
       totalMult: 0,
       bountyScore: 0,
       bonuses: [hasDoubleNothing ? 'Double or Nothing: LOST' : 'Target escaped'],
+      isHeadshot: false,
+      headshotCount: 0,
     };
   }
 
@@ -75,6 +81,12 @@ export function calculateBountyScore(
   if (hasHighValue) {
     adjustedBaseCash *= 2;
     bonuses.push('High Value Target: 2x base');
+  }
+
+  const headshotCount = performance.headshotCount ?? (performance.isHeadshot ? 1 : 0);
+  if (performance.isHeadshot) {
+    adjustedBaseCash = Math.floor(adjustedBaseCash * 1.5);
+    bonuses.push('HEADSHOT: 1.5x base');
   }
 
   const hasHeadhunter = activeContracts.includes('contract-headhunter');
@@ -459,6 +471,8 @@ export function calculateBountyScore(
     totalMult,
     bountyScore,
     bonuses,
+    isHeadshot: performance.isHeadshot,
+    headshotCount,
   };
 }
 

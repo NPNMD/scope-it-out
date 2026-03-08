@@ -294,6 +294,79 @@ export function getWeaponUpgradeComparison(
   ];
 }
 
+export interface EffectiveWeaponMods {
+  swayMultiplier: number;
+  swayXMultiplier: number;
+  swayYMultiplier: number;
+  maxZoom: number;
+  bulletBonus: number;
+  scoreMultiplier: number;
+  breathDurationMod: number;
+  scopeSpeedMult: number;
+  targetHighlightTime: number;
+}
+
+export function getEffectiveWeaponMods(
+  weaponId: string,
+  equippedModIds: string[],
+  modCatalog: { id: string; effect: { swayReduction?: number; swayIncrease?: number; maxZoomBonus?: number; targetHighlight?: number } }[],
+  weaponParts?: import('./weaponParts').WeaponPartsState
+): EffectiveWeaponMods {
+  const base = getWeaponStats(weaponId);
+
+  let totalSwayReduction = 0;
+  let totalSwayIncrease = 0;
+  let totalMaxZoomBonus = 0;
+  let totalTargetHighlight = 0;
+
+  for (const modId of equippedModIds) {
+    const modDef = modCatalog.find(m => m.id === modId);
+    if (!modDef) continue;
+    const eff = modDef.effect;
+    if (eff.swayReduction) totalSwayReduction += eff.swayReduction;
+    if (eff.swayIncrease) totalSwayIncrease += eff.swayIncrease;
+    if (eff.maxZoomBonus) totalMaxZoomBonus += eff.maxZoomBonus;
+    if (eff.targetHighlight) totalTargetHighlight += eff.targetHighlight;
+  }
+
+  const netSwayMult = Math.max(0.1, 1 - totalSwayReduction + totalSwayIncrease);
+
+  let partSwayXMult = 1.0;
+  let partSwayYMult = 1.0;
+  let partMaxZoomBonus = 0;
+  let partBulletBonus = 0;
+  let partScoreBonus = 0;
+  let partBreathBonus = 0;
+  let partScopeSpeedBonus = 0;
+  let partHighlightBonus = 0;
+
+  if (weaponParts) {
+    const { calculatePartBonuses, getWeaponPartsForWeapon } = require('./weaponParts');
+    const parts = getWeaponPartsForWeapon(weaponParts, weaponId);
+    const bonuses = calculatePartBonuses(parts);
+    partSwayXMult = Math.max(0.1, 1 - bonuses.swayXReduction);
+    partSwayYMult = Math.max(0.1, 1 - bonuses.swayYReduction);
+    partMaxZoomBonus = bonuses.maxZoomBonus;
+    partBulletBonus = bonuses.bulletBonus;
+    partScoreBonus = bonuses.scoreMultiplierBonus;
+    partBreathBonus = bonuses.breathDurationBonus;
+    partScopeSpeedBonus = bonuses.scopeSpeedBonus;
+    partHighlightBonus = bonuses.targetHighlightBonus;
+  }
+
+  return {
+    swayMultiplier: base.swayMultiplier * netSwayMult,
+    swayXMultiplier: partSwayXMult,
+    swayYMultiplier: partSwayYMult,
+    maxZoom: base.maxZoom + totalMaxZoomBonus + partMaxZoomBonus,
+    bulletBonus: base.bulletBonus + partBulletBonus,
+    scoreMultiplier: base.scoreMultiplier + partScoreBonus,
+    breathDurationMod: base.breathDurationMod + partBreathBonus,
+    scopeSpeedMult: base.scopeSpeedMult + partScopeSpeedBonus,
+    targetHighlightTime: totalTargetHighlight + partHighlightBonus,
+  };
+}
+
 export const WEAPON_CLASS_LABELS: Record<WeaponClass, string> = {
   sidearm: 'SIDEARM',
   smg: 'SMG',

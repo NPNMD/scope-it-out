@@ -6,6 +6,7 @@ import { getOwnedPermanentItems, getItemDefinition, MAX_PERMANENT_SLOTS } from '
 import { getWeaponDefinition } from '@/engine/weaponSystem';
 import { calculateScoringPower } from '@/engine/scoreCalculator';
 import { getTargetAsset, TARGET_NAMES } from '@/engine/assetRegistry';
+import { getWeaponPartsForWeapon, WEAPON_PART_TYPES, MAX_PART_LEVEL, WeaponPartType } from '@/engine/weaponParts';
 import { GameColors } from '@/constants/colors';
 import { PIXEL_FONT } from '@/constants/fonts';
 import { ITEM_ICON_MAP, WEAPON_ICON_MAP } from '@/constants/iconMap';
@@ -106,6 +107,48 @@ function EmptySlot() {
     </View>
   );
 }
+
+function WeaponPartsMicro({ weaponParts, equippedWeaponId }: { weaponParts: any; equippedWeaponId: string }) {
+  const parts = getWeaponPartsForWeapon(weaponParts, equippedWeaponId);
+  const hasAny = WEAPON_PART_TYPES.some(pt => parts[pt] > 0);
+  if (!hasAny) return null;
+
+  return (
+    <View style={hudPartsStyles.container}>
+      {WEAPON_PART_TYPES.map((pt) => {
+        const level = parts[pt];
+        if (level === 0) return null;
+        return (
+          <View key={pt} style={hudPartsStyles.partDot}>
+            {Array.from({ length: level }).map((_, i) => (
+              <View key={i} style={hudPartsStyles.dot} />
+            ))}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const hudPartsStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 1,
+  },
+  partDot: {
+    flexDirection: 'row',
+    gap: 1,
+  },
+  dot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: '#2ECC71',
+  },
+});
 
 function LoadoutRow({ ownedItems, equippedWeaponId }: { ownedItems: any[]; equippedWeaponId: string }) {
   const permanentItems = getOwnedPermanentItems(ownedItems);
@@ -291,6 +334,7 @@ export default function LevelHud() {
     targetsPerBounty,
     targetIndices,
     killedTargetIndices,
+    weaponParts,
   } = useGameState();
 
   const threshold = levelConfig?.threshold ?? 0;
@@ -337,6 +381,8 @@ export default function LevelHud() {
       </View>
 
       <LoadoutRow ownedItems={ownedItems} equippedWeaponId={equippedWeaponId} />
+
+      <WeaponPartsMicro weaponParts={weaponParts} equippedWeaponId={equippedWeaponId} />
 
       <TargetPortraitRow targetIndices={targetIndices} killedTargetIndices={killedTargetIndices} />
 

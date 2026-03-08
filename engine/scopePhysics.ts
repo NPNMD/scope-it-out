@@ -11,8 +11,10 @@ export interface ScopeState {
   maxBreathStamina: number;
 }
 
-const SWAY_AMPLITUDE = 8;
-const SWAY_FREQUENCY = 0.4;
+const SWAY_AMPLITUDE_X = 8;
+const SWAY_AMPLITUDE_Y = 6;
+const SWAY_FREQUENCY_X = 0.4;
+const SWAY_FREQUENCY_Y = 0.18;
 const BREATH_HOLD_SWAY_REDUCTION = 0.3;
 const MAX_BREATH_STAMINA = 3;
 const BREATH_RECHARGE_RATE = 1;
@@ -41,15 +43,15 @@ export function updateScopePhysics(
 ): ScopeState {
   elapsedTime += dt;
 
-  const noiseX = perlin2d(elapsedTime * SWAY_FREQUENCY, 0);
-  const noiseY = perlin2d(0, elapsedTime * SWAY_FREQUENCY + 100);
+  const noiseX = perlin2d(elapsedTime * SWAY_FREQUENCY_X, 0);
+  const breathY = Math.sin(elapsedTime * SWAY_FREQUENCY_Y * Math.PI * 2);
 
   const swayMultiplier = isHolding && state.breathStamina > 0
     ? BREATH_HOLD_SWAY_REDUCTION
     : 1;
 
-  const swayX = noiseX * SWAY_AMPLITUDE * swayMultiplier;
-  const swayY = noiseY * SWAY_AMPLITUDE * swayMultiplier;
+  const swayX = noiseX * SWAY_AMPLITUDE_X * swayMultiplier;
+  const swayY = breathY * SWAY_AMPLITUDE_Y * swayMultiplier;
 
   let breathStamina = state.breathStamina;
   if (isHolding && breathStamina > 0) {
@@ -93,6 +95,8 @@ export function resetScopeElapsedTime(): void {
 
 export interface WeaponScopeModifiers {
   swayMultiplier: number;
+  swayXMultiplier: number;
+  swayYMultiplier: number;
   maxZoom: number;
   breathDurationMod: number;
   scopeSpeedMult: number;
@@ -106,14 +110,15 @@ export function applyWeaponModifiers(
 ): ScopeState {
   elapsedTime += dt;
 
-  const noiseX = perlin2d(elapsedTime * SWAY_FREQUENCY, 0);
-  const noiseY = perlin2d(0, elapsedTime * SWAY_FREQUENCY + 100);
+  const noiseX = perlin2d(elapsedTime * SWAY_FREQUENCY_X, 0);
+  const breathY = Math.sin(elapsedTime * SWAY_FREQUENCY_Y * Math.PI * 2);
 
-  const effectiveSway = SWAY_AMPLITUDE * modifiers.swayMultiplier;
+  const effectiveSwayX = SWAY_AMPLITUDE_X * modifiers.swayMultiplier * modifiers.swayXMultiplier;
+  const effectiveSwayY = SWAY_AMPLITUDE_Y * modifiers.swayMultiplier * modifiers.swayYMultiplier;
   const holdReduction = isHolding && state.breathStamina > 0 ? BREATH_HOLD_SWAY_REDUCTION : 1;
 
-  const swayX = noiseX * effectiveSway * holdReduction;
-  const swayY = noiseY * effectiveSway * holdReduction;
+  const swayX = noiseX * effectiveSwayX * holdReduction;
+  const swayY = breathY * effectiveSwayY * holdReduction;
 
   const effectiveMaxBreath = MAX_BREATH_STAMINA + modifiers.breathDurationMod;
 

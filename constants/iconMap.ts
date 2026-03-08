@@ -74,6 +74,16 @@ export const CARD_ICON_MAP: Record<string, any> = {
   'dossier-double-tap': require('@/assets/game/ui/cards/dossier-double-tap.png'),
   'dossier-safe-house': require('@/assets/game/ui/cards/dossier-safe-house.png'),
   'dossier-extraction': require('@/assets/game/ui/cards/dossier-extraction.png'),
+  'gunsmith-scope-calibration': require('@/assets/game/ui/cards/gunsmith-scope-calibration.png'),
+  'gunsmith-stock-reinforcement': require('@/assets/game/ui/cards/gunsmith-stock-reinforcement.png'),
+  'gunsmith-barrel-rifling': require('@/assets/game/ui/cards/gunsmith-barrel-rifling.png'),
+  'gunsmith-grip-wrap': require('@/assets/game/ui/cards/gunsmith-grip-wrap.png'),
+  'gunsmith-mag-extension': require('@/assets/game/ui/cards/gunsmith-mag-extension.png'),
+  'gunsmith-precision-toolkit': require('@/assets/game/ui/cards/gunsmith-precision-toolkit.png'),
+  'gunsmith-master-gunsmith': require('@/assets/game/ui/cards/gunsmith-master-gunsmith.png'),
+  'gunsmith-scope-overhaul': require('@/assets/game/ui/cards/gunsmith-scope-overhaul.png'),
+  'gunsmith-full-stock-kit': require('@/assets/game/ui/cards/gunsmith-full-stock-kit.png'),
+  'gunsmith-competition-barrel': require('@/assets/game/ui/cards/gunsmith-competition-barrel.png'),
 };
 
 export const ITEM_ICON_MAP: Record<string, any> = {

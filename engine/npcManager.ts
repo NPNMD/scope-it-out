@@ -28,12 +28,23 @@ export interface NPC {
   waypoints: Vec2[];
   currentWaypointIndex: number;
   boundingBox: { x: number; y: number; width: number; height: number };
+  headBox: { x: number; y: number; width: number; height: number };
+  bodyBox: { x: number; y: number; width: number; height: number };
   deathTimer: number;
   opacity: number;
   pathLayout: LevelLayout | null;
 }
 
 export const DEATH_FADE_DURATION = 0.8;
+
+export function computeHitZones(boundingBox: { x: number; y: number; width: number; height: number }) {
+  const headHeight = Math.floor(boundingBox.height * 0.25);
+  const bodyHeight = boundingBox.height - headHeight;
+  return {
+    headBox: { x: boundingBox.x, y: boundingBox.y, width: boundingBox.width, height: headHeight },
+    bodyBox: { x: boundingBox.x, y: boundingBox.y + headHeight, width: boundingBox.width, height: bodyHeight },
+  };
+}
 
 const NPC_BASE_SPEED = 25;
 const NPC_SPEED_VARIANCE = 8;
@@ -80,6 +91,7 @@ export function createNPC(
     waypoints,
     currentWaypointIndex: 0,
     boundingBox: { x: x - 48, y: y - 96, width: 96, height: 96 },
+    ...computeHitZones({ x: x - 48, y: y - 96, width: 96, height: 96 }),
     deathTimer: 0,
     opacity: 1,
     pathLayout: layout,
@@ -149,6 +161,9 @@ export function updateNPC(npc: NPC, dt: number): void {
     npc.zIndex = npc.y;
     npc.boundingBox.x = npc.x - 48;
     npc.boundingBox.y = npc.y - 96;
+    const fleeZones = computeHitZones(npc.boundingBox);
+    npc.headBox = fleeZones.headBox;
+    npc.bodyBox = fleeZones.bodyBox;
     return;
   }
 
@@ -166,6 +181,9 @@ export function updateNPC(npc: NPC, dt: number): void {
     npc.zIndex = npc.y;
     npc.boundingBox.x = npc.x - 48;
     npc.boundingBox.y = npc.y - 96;
+    const scatterZones = computeHitZones(npc.boundingBox);
+    npc.headBox = scatterZones.headBox;
+    npc.bodyBox = scatterZones.bodyBox;
     return;
   }
 
@@ -173,6 +191,9 @@ export function updateNPC(npc: NPC, dt: number): void {
   npc.zIndex = npc.y;
   npc.boundingBox.x = npc.x - 48;
   npc.boundingBox.y = npc.y - 96;
+  const walkZones = computeHitZones(npc.boundingBox);
+  npc.headBox = walkZones.headBox;
+  npc.bodyBox = walkZones.bodyBox;
 }
 
 export function triggerFlee(npc: NPC, worldBounds: { width: number; height: number }): void {
@@ -243,6 +264,7 @@ function createStationaryNPC(
     waypoints: [],
     currentWaypointIndex: 0,
     boundingBox: { x: x - 48, y: y - 96, width: 96, height: 96 },
+    ...computeHitZones({ x: x - 48, y: y - 96, width: 96, height: 96 }),
     deathTimer: 0,
     opacity: 1,
     pathLayout: layout,

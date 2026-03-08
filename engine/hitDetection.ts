@@ -1,7 +1,7 @@
 import { NPC, Vec2 } from './npcManager';
 
 export interface HitResult {
-  type: 'target' | 'civilian' | 'miss';
+  type: 'headshot' | 'bodyshot' | 'civilian' | 'miss';
   npc?: NPC;
 }
 
@@ -23,11 +23,17 @@ export function detectHit(crosshairWorld: Vec2, npcs: NPC[]): HitResult {
   const sorted = [...alive].sort((a, b) => b.zIndex - a.zIndex);
 
   for (const npc of sorted) {
-    if (pointInRect(crosshairWorld, npc.boundingBox)) {
-      return {
-        type: npc.isTarget ? 'target' : 'civilian',
-        npc,
-      };
+    if (npc.isTarget) {
+      if (pointInRect(crosshairWorld, npc.headBox)) {
+        return { type: 'headshot', npc };
+      }
+      if (pointInRect(crosshairWorld, npc.bodyBox)) {
+        return { type: 'bodyshot', npc };
+      }
+    } else {
+      if (pointInRect(crosshairWorld, npc.boundingBox)) {
+        return { type: 'civilian', npc };
+      }
     }
   }
 

@@ -32,7 +32,8 @@ import { NPC, updateNPC, spawnCrowdAndTarget, triggerFlee, triggerScatter } from
 import { getCrowdAssets, getTargetAssets, getEnvAsset, CROWD_COUNT } from '@/engine/assetRegistry';
 import { generateLocationLayout } from '@/engine/locationManager';
 import { ScopeState, createScopeState, updateScopePhysics, toggleZoom as toggleScopeZoom, applyWeaponModifiers, setDynamicMaxZoom } from '@/engine/scopePhysics';
-import { getWeaponStats, getWeaponDefinition } from '@/engine/weaponSystem';
+import { getWeaponStats, getWeaponDefinition, getEffectiveWeaponMods } from '@/engine/weaponSystem';
+import { WEAPON_MOD_CATALOG } from '@/engine/cardSystem';
 import { getItemDefinition } from '@/engine/itemSystem';
 import { detectHit } from '@/engine/hitDetection';
 import { SplatDecal, ScreenShake, processHitEffect, updateScreenShake, updateSplats } from '@/components/game/SplatEffect';
@@ -61,12 +62,15 @@ export function GameCanvas() {
     bulletsRemaining,
     fireBullet,
     recordTargetKill,
+    recordHeadshot,
     completeBounty,
     failBounty,
     gamePhase,
     levelConfig,
     currentBountyIndex,
     equippedWeaponId,
+    equippedMods,
+    weaponParts,
     activeConsumableIds,
     ownedItems,
     levelScore,
@@ -161,7 +165,7 @@ export function GameCanvas() {
   const targetIndex = stateTargetIndex;
   const allTargetIndices = targetIndices;
   const crowdDensity = levelConfig?.crowdDensity ?? 150;
-  const weaponMods = useMemo(() => getWeaponStats(equippedWeaponId), [equippedWeaponId]);
+  const weaponMods = useMemo(() => getEffectiveWeaponMods(equippedWeaponId, equippedMods, WEAPON_MOD_CATALOG, weaponParts), [equippedWeaponId, equippedMods, weaponParts]);
 
   const consumableExtraTime = useMemo(() => {
     let extra = 0;
@@ -262,7 +266,7 @@ export function GameCanvas() {
     if (extraBullets > 0) {
       bulletsRemainingRef.current += extraBullets;
     }
-    intelHighlightTimeRef.current = highlightDuration;
+    intelHighlightTimeRef.current = highlightDuration + weaponMods.targetHighlightTime;
     consumablesAppliedRef.current = true;
     setDynamicMaxZoom(weaponMods.maxZoom);
 
@@ -393,6 +397,8 @@ export function GameCanvas() {
       scopeRef.current.y += (dy / scale) * panSpeed;
       scopeRef.current = applyWeaponModifiers(scopeRef.current, dt, inputState.isHoldingBreath, {
         swayMultiplier: weaponMods.swayMultiplier,
+        swayXMultiplier: weaponMods.swayXMultiplier,
+        swayYMultiplier: weaponMods.swayYMultiplier,
         maxZoom: weaponMods.maxZoom,
         breathDurationMod: weaponMods.breathDurationMod,
         scopeSpeedMult: weaponMods.scopeSpeedMult,
@@ -457,13 +463,19 @@ export function GameCanvas() {
         shakeRef.current = shake;
       }
 
-      if (hitResult.type === 'target') {
+      const isTargetHit = hitResult.type === 'headshot' || hitResult.type === 'bodyshot';
+
+      if (isTargetHit) {
         targetsKilledRef.current++;
         recordTargetKill(hitResult.npc?.spriteSheetIndex);
+        if (hitResult.type === 'headshot') {
+          recordHeadshot();
+        }
         triggerScatter(npcsRef.current, crosshairWorld);
 
         const perf: BountyPerformance = {
           targetKilled: true,
+          isHeadshot: hitResult.type === 'headshot',
           shotsFired: shotsFiredRef.current,
           civiliansKilled: civiliansKilledRef.current,
           timeElapsed: timeElapsedRef.current,
@@ -497,14 +509,14 @@ export function GameCanvas() {
         triggerScatter(npcsRef.current, crosshairWorld, 100);
       }
 
-      if (newBullets <= 0 && hitResult.type !== 'target') {
+      if (newBullets <= 0 && !isTargetHit) {
         gameEndedRef.current = true;
         setTimeout(() => {
           failBounty('noAmmo', timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
         }, 800);
       }
 
-      if (newBullets <= 0 && hitResult.type === 'target' && targetsKilledRef.current < totalTargetsRef.current) {
+      if (newBullets <= 0 && isTargetHit && targetsKilledRef.current < totalTargetsRef.current) {
         gameEndedRef.current = true;
         setTimeout(() => {
           failBounty('noAmmo', timeElapsedRef.current, shotsFiredRef.current, civiliansKilledRef.current);
