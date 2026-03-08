@@ -271,13 +271,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   portraitClip: {
-    width: 60,
-    height: 60,
+    width: 68,
+    height: 68,
     overflow: 'hidden',
   },
   portrait: {
-    width: 60,
-    height: 60,
+    width: 68,
+    height: 68,
   },
   infoSection: {
     flex: 1,
@@ -291,8 +291,9 @@ const styles = StyleSheet.create({
   },
   targetName: {
     color: GameColors.textPrimary,
-    fontSize: 14,
+    fontSize: 11,
     fontFamily: PIXEL_FONT,
+    flexShrink: 1,
   },
   detailsRow: {
     flexDirection: 'row',
@@ -444,7 +445,7 @@ const styles = StyleSheet.create({
     fontSize: 6,
     fontFamily: PIXEL_FONT,
     color: GameColors.textMuted,
-    maxWidth: 80,
+    maxWidth: 100,
   },
   consumableSection: {
     width: '100%',
@@ -487,7 +488,7 @@ const styles = StyleSheet.create({
     color: GameColors.textSecondary,
     fontSize: 7,
     fontFamily: PIXEL_FONT,
-    maxWidth: 70,
+    maxWidth: 90,
     textAlign: 'center',
   },
   consumableCardNameActive: {

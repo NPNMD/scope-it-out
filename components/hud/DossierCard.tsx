@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   },
   targetName: {
     color: GameColors.textPrimary,
-    fontSize: 13,
+    fontSize: 11,
     fontFamily: PIXEL_FONT,
     textAlign: 'center',
     marginBottom: 8,
